@@ -1,0 +1,107 @@
+{
+  "formatVersion": 1,
+  "document": "Policy.PolicySchedule",
+  "template": "policy-schedule",
+  "variants": {
+    "en_US": "en-us",
+    "nl_NL": "nl-nl",
+    "de_DE": "de-de"
+  },
+  "objects": [
+    {
+      "field": "Policy",
+      "entity": "Policy.Policy",
+      "list": false,
+      "source": "input",
+      "attributes": [
+        {
+          "field": "PolicyNumber",
+          "attribute": "Policy.Policy.PolicyNumber",
+          "type": "text"
+        },
+        {
+          "field": "StartDate",
+          "attribute": "Policy.Policy.StartDate",
+          "type": "dateTime"
+        },
+        {
+          "field": "AutoRenew",
+          "attribute": "Policy.Policy.AutoRenew",
+          "type": "boolean"
+        },
+        {
+          "field": "TotalPremium",
+          "attribute": "Policy.Policy.TotalPremium",
+          "type": "decimal"
+        },
+        {
+          "field": "Frequency",
+          "attribute": "Policy.Policy.Frequency",
+          "type": "enumeration"
+        }
+      ],
+      "objects": [
+        {
+          "field": "Customer",
+          "entity": "Policy.Customer",
+          "list": false,
+          "source": "association",
+          "association": "Policy.Policy_Customer",
+          "attributes": [
+            {
+              "field": "FullName",
+              "attribute": "Policy.Customer.FullName",
+              "type": "text"
+            },
+            {
+              "field": "Address",
+              "attribute": "Policy.Customer.Address",
+              "type": "text"
+            },
+            {
+              "field": "PostalCode",
+              "attribute": "Policy.Customer.PostalCode",
+              "type": "text"
+            },
+            {
+              "field": "City",
+              "attribute": "Policy.Customer.City",
+              "type": "text"
+            }
+          ],
+          "objects": []
+        },
+        {
+          "field": "Coverage",
+          "entity": "Policy.Coverage",
+          "list": true,
+          "source": "association",
+          "association": "Policy.Coverage_Policy",
+          "attributes": [
+            {
+              "field": "SortOrder",
+              "attribute": "Policy.Coverage.SortOrder",
+              "type": "integer"
+            },
+            {
+              "field": "Name",
+              "attribute": "Policy.Coverage.Name",
+              "type": "text"
+            },
+            {
+              "field": "InsuredAmount",
+              "attribute": "Policy.Coverage.InsuredAmount",
+              "type": "decimal"
+            },
+            {
+              "field": "Premium",
+              "attribute": "Policy.Coverage.Premium",
+              "type": "decimal"
+            }
+          ],
+          "objects": []
+        }
+      ]
+    }
+  ]
+}

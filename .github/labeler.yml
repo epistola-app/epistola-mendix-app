@@ -1,0 +1,20 @@
+# Labels applied to a pull request by the files it changes: https://github.com/actions/labeler
+converter:
+  - changed-files:
+      - any-glob-to-any-file: ["converter/**"]
+
+connector:
+  - changed-files:
+      - any-glob-to-any-file: ["connector/**"]
+
+module:
+  - changed-files:
+      - any-glob-to-any-file: ["module/**"]
+
+infrastructure:
+  - changed-files:
+      - any-glob-to-any-file: [".github/**", ".husky/**", "scripts/**", "mise.toml", "renovate.json"]
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file: ["docs/**", "**/*.md"]

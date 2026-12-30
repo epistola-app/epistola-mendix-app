@@ -1,0 +1,35 @@
+# Licences in the module, for the Marketplace
+
+Mendix wants to know [which licences a module holds](https://docs.mendix.com/appstore/submit-content/oss-compliance/), and asks for a
+justification when one is copyleft. This is the text to submit. Check the versions against the package first.
+
+## Components
+
+| Component | Licence |
+| --- | --- |
+| Epistola for Mendix: the module itself | Apache-2.0 |
+| `app.epistola.contract:client-java` | **EUPL-1.2** |
+| `com.fasterxml.jackson`: `jackson-core`, `jackson-databind`, `jackson-annotations`, `jackson-datatype-jsr310` | Apache-2.0 |
+| `org.jsoup:jsoup` | MIT |
+
+The package holds the full texts in `license.txt`, `notice.txt` and `third-party-licenses.txt`.
+
+## Disclosure of the EUPL-1.2 component
+
+**Which.** The Epistola Java Client, under the European Union Public Licence 1.2. This is an open source licence of the European
+Commission, approved by the Open Source Initiative. Source: https://github.com/epistola-app/epistola-contract.
+
+**Where.** It is a separate library of the module, `vendorlib/client-java-<version>.jar`, unmodified. The module calls it to send
+data to Epistola and to get the PDF. No code of it is copied into the module.
+
+**Why.** It is the official client for the service that the module connects to. Epistola Nederland B.V. owns both the client and the
+module.
+
+**What it means for an app that uses the module.**
+
+- The licence covers the client, and changes to the client. According to the
+  [explanation of the European Commission](https://interoperable-europe.ec.europa.eu/collection/eupl/how-use-eupl), linking to a
+  program under the EUPL does not bring other code under it. The law of the country decides in the end.
+- An app that only runs the module has to do nothing.
+- Who gives the app to someone else passes on the licence and the place of the source. Both are in the files above.
+- Who changes the client and gives that version to others, or offers it as a service, publishes those changes under the EUPL.

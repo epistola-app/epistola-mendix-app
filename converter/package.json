@@ -1,0 +1,26 @@
+{
+  "name": "@epistola/mendix-converter",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Converts templates of other editors to Epistola. Reads the old Document Templates of Mendix",
+  "exports": "./src/index.ts",
+  "bin": {
+    "epistola-mendix": "./src/cli.ts"
+  },
+  "scripts": {
+    "test": "node --test 'test/*.test.ts'",
+    "typecheck": "tsc",
+    "format": "prettier --write . ../module/test",
+    "lint": "prettier --check . ../module/test",
+    "build:page": "node scripts/build-page.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2"
+  }
+}

@@ -1,0 +1,74 @@
+[tools]
+node = "26"
+pnpm = "12.31.0"
+java = "temurin-25"
+gitleaks = "8.30.1"
+trivy = "0.77.0"
+"pipx:reuse" = { version = "6.3.0", extras = "charset-normalizer" }
+
+[tasks.setup]
+description = "Install the dependencies of the converter, and the Git hooks"
+run = [
+  "cd converter && pnpm install && pnpm exec playwright install chromium",
+  "npm install --prefix .husky --no-audit --no-fund --no-package-lock",
+  "git config core.hooksPath .husky",
+]
+
+[tasks."test:converter"]
+description = "Converter tests, also in a browser"
+dir = "converter"
+run = "pnpm test"
+
+[tasks."test:connector"]
+description = "Connector tests; with EPISTOLA_URL set also against a running Epistola"
+dir = "connector"
+run = "./gradlew test"
+
+[tasks.client]
+description = "Build Epistola's Java client from a checkout of epistola-contract, until it is released"
+run = "scripts/client.sh"
+
+[tasks.module]
+description = "Build the Mendix module package (module/build/package/Epistola.mpk)"
+run = "module/build.sh"
+
+[tasks."test:module"]
+description = "Tests in a running Mendix app against a running Epistola; see module/README.md"
+run = "module/test.sh"
+
+[tasks.test]
+description = "All tests that need no Mendix and no Epistola"
+depends = ["test:converter", "test:connector"]
+
+[tasks.lint]
+description = "Formatting and types"
+run = ["cd converter && pnpm lint && pnpm typecheck", "cd connector && ./gradlew spotlessCheck"]
+
+[tasks.format]
+description = "Format everything"
+run = ["cd converter && pnpm format", "cd connector && ./gradlew spotlessApply"]
+
+[tasks.page]
+description = "Build the converter as one offline HTML page (converter/dist/convert.html)"
+dir = "converter"
+run = "pnpm build:page"
+
+[tasks.changelog]
+description = "Check the changelog fragments and print them as they will read"
+run = ["python3 -m unittest scripts/test_changelog.py", "scripts/changelog.py check", "scripts/changelog.py render"]
+
+[tasks.secrets]
+description = "Scan the whole Git history for committed secrets"
+run = "gitleaks git --no-banner --redact --exit-code 1"
+
+[tasks.licences]
+description = "Check that every file has a licence"
+run = "reuse --no-multiprocessing lint"
+
+[tasks.vulnerabilities]
+description = "Scan the libraries of the module, and the tools of the converter, for known vulnerabilities"
+run = [
+  "cd connector && ./gradlew cyclonedxDirectBom",
+  "trivy sbom --severity HIGH,CRITICAL --exit-code 1 connector/build/reports/cyclonedx-direct/bom.json",
+  "cd converter && pnpm audit --audit-level high",
+]

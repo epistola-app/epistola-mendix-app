@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- Copyright 2026 Epistola Nederland B.V. SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <!-- connect-src 'none': the browser itself stops this page from sending anything. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'sha256-%SCRIPT_HASH%'; style-src 'sha256-%STYLE_HASH%'; connect-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <title>Convert Mendix Document Templates</title>
+    <!-- STYLE -->
+  </head>
+  <body>
+    <main>
+      <h1>Convert Mendix Document Templates</h1>
+      <p>Mendix 12 removes Document Templates. See which ones your app has, and convert them to Epistola.</p>
+      <div class="choose">
+        <label class="button">Select app folder<input id="folder" type="file" webkitdirectory /></label>
+        <label class="button plain">Select .mpr file<input id="file" type="file" accept=".mpr" /></label>
+      </div>
+      <p class="note">Your app stays on this computer. This page cannot send data, and it changes nothing in the app.</p>
+      <div id="result" role="status"></div>
+    </main>
+    <!-- SCRIPT -->
+  </body>
+</html>

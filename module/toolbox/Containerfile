@@ -1,0 +1,22 @@
+# Mendix CLI, MxBuild and the Mendix Runtime, to build and test the module without Studio Pro.
+# Using these means accepting the agreement that comes with them. Do not publish this image.
+FROM docker.io/library/eclipse-temurin:21-jdk
+
+ARG CLI_VERSION=0.9.0-beta
+ARG MENDIX_VERSION=11.12
+
+RUN apt-get update && apt-get install -y --no-install-recommends unzip libssl3 libicu-dev git && rm -rf /var/lib/apt/lists/*
+RUN set -eu; \
+    arch=$(uname -m | sed 's/aarch64/arm64/; s/x86_64/x64/'); \
+    base=https://artifacts.rnd.mendix.com/mendix-cli/$CLI_VERSION; \
+    cd /tmp; \
+    curl -fsSLO "$base/mendix-cli-$CLI_VERSION-linux-$arch.zip"; \
+    curl -fsSL "$base/SHA256SUMS" | grep "mendix-cli-$CLI_VERSION-linux-$arch.zip" | sha256sum -c -; \
+    unzip -q "mendix-cli-$CLI_VERSION-linux-$arch.zip" -d /opt; \
+    rm ./*.zip; \
+    ln -s /opt/mendix-cli/mendix /usr/local/bin/mendix
+ENV MENDIX_HOME=/opt/mendix-home
+RUN mendix toolchain download $MENDIX_VERSION
+# MxBuild for arm64 needs these libraries, but does not load them itself.
+ENV LD_PRELOAD=libuuid.so.1:libfreetype.so.6:libfontconfig.so.1
+WORKDIR /work

@@ -1,0 +1,49 @@
+name: Bug report
+description: The converter or the module does something it should not, or fails to do what it should
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "**Do not attach your app.** An `.mpr` file holds your whole model, and this page is public."
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: Of the module or the converter, Mendix and Epistola Suite.
+      placeholder: "module 0.1.0, Mendix 11.12, Suite 2.2.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where
+      options:
+        - Converting an app
+        - Importing the catalog in Epistola
+        - Making a document in the app
+        - How a document looks
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce it
+      description: For a document, describe the part of the template, such as "a table in a list, with a condition on the row".
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Messages
+      description: >-
+        The list of the converter, or the error from the log of the app. Remove API keys, names of customers and any other
+        personal data before pasting.
+      render: text

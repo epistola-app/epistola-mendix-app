@@ -1,0 +1,95 @@
+# Epistola for Mendix
+
+Lets a Mendix app make its documents with [Epistola](https://github.com/epistola-app/epistola-suite), and converts the
+old Document Templates that Mendix removes in version 12.
+
+> **Status: works, not released.** A real Mendix 11.12 app converts its templates and makes its PDFs with the module, against
+> a local Epistola Suite 2.2.2. No customer uses it yet. See
+> [`docs/open-questions.md`](docs/open-questions.md).
+
+![The same document by Epistola and by Mendix](docs/comparison.png)
+
+*Left: Epistola, after the conversion. Right: Mendix, from the original template.*
+
+## Parts
+
+| Folder | What it is | When it runs |
+| --- | --- | --- |
+| [`converter/`](converter) | Reads an app file and turns every Document Template into an Epistola template plus a mapping | Once, by the developer |
+| [`connector/`](connector) | Collects the data from the app, asks Epistola for the PDF and returns it | Every time the app makes a document |
+| [`module/`](module) | The Mendix module: the connector as one Java action, with a test app | In the app |
+
+```
+ once                                              every document
+ App.mpr ──▶ converter ──▶ catalog.zip ──▶ Epistola ◀── connector ◀── objects in the app
+                      └──▶ mapping per document ─────────────▲
+```
+
+## How the conversion works
+
+A Mendix app file is a database, and an old Document Template is a tree in it: a table holds rows, a row holds cells, a
+cell holds a label or a field. The converter walks through that tree and gives every part its Epistola counterpart by
+fixed rules. No AI, no account and no server are involved, and the same app always gives the same result
+([ADR 0001](docs/adr/0001-fixed-rules-no-ai.md)).
+
+It follows the domain model on the way. That gives the data contract of the template, and the mapping: which entity,
+association and attribute fills which field. The connector reads that mapping, so nobody models export mappings.
+
+What cannot be carried over is reported, as *fix* or *check*. The list is in
+[`converter/src/mendix/issues.ts`](converter/src/mendix/issues.ts). The converter does not try to solve everything: who wants
+the rest done as well, can ask Epistola for support.
+
+### Other editors
+
+Only the reader knows Mendix. The part that writes the catalog is general, so another editor needs a reader and nothing else
+([ADR 0006](docs/adr/0006-one-writer-many-readers.md)):
+
+| Folder | What it does |
+| --- | --- |
+| [`converter/src/mendix/`](converter/src/mendix) | Reads an app, turns templates into blocks, makes the mapping for the module |
+| [`converter/src/epistola/`](converter/src/epistola) | Writes blocks, fields, images and languages as a catalog. Knows no editor |
+
+## Using it
+
+[`docs/module.md`](docs/module.md) explains the whole way, from an old template to a PDF in a microflow. The conversion alone:
+
+```bash
+mise install && mise run setup
+cd converter
+node src/cli.ts /path/to/App.mpr                  # what is in the app, and what needs attention
+node src/cli.ts /path/to/App.mpr --out /tmp/out   # also write the catalog and the mappings
+```
+
+`mise run page` builds the same converter as one HTML file. It reads the app on the computer of the developer; its
+content security policy keeps it from sending anything.
+
+`node test/demo-app.ts /tmp/demo/Demo.mpr` makes a fictional app to try it on.
+
+## Developing
+
+```bash
+mise run client ../epistola-contract   # first, until Epistola's Java client is released: builds it from a checkout
+mise run test          # converter and connector
+mise run lint          # formatting and types
+mise run format
+mise run module        # build the module package
+mise run test:module   # the module in a running Mendix app
+```
+
+[`module/README.md`](module/README.md) explains the last two. The connector tests include a round trip to a running
+Epistola. They are skipped unless these are set: `EPISTOLA_URL`, `EPISTOLA_TENANT`, `EPISTOLA_NAMESPACE`,
+`EPISTOLA_API_KEY` and `EPISTOLA_CATALOG`, a catalog with the demo templates, such as the `mendix-module-test` that
+`test:module` imports. They also need `pdftotext`.
+
+Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before you open a pull request, and [`SECURITY.md`](SECURITY.md) to report a
+vulnerability. Never attach a real app: an `.mpr` file holds its owner's model.
+
+## Licence
+
+Copyright 2026 Epistola Nederland B.V. Everything here is under the [Apache License 2.0](LICENSE), and free to use
+([ADR 0007](docs/adr/0007-apache-2.md)). Epistola Suite has a licence of its own.
+
+The module package also holds libraries: Jackson, jsoup, and Epistola's Java client. That client is under the EUPL-1.2
+([what that means for an app](docs/marketplace-licences.md)). All licences are in `third-party-licenses.txt` in the package.
+
+Epistola for Mendix is made by Epistola Nederland B.V. and is not a product of Mendix. Mendix is a trademark of its owner.

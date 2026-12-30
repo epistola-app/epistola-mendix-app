@@ -1,0 +1,29 @@
+name: Epistola's Java client
+description: Builds client-java from epistola-contract, because it is not on Maven Central yet (docs/open-questions.md). Needs mise.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      id: cache
+      with:
+        path: build/maven
+        key: client-java-d999c7d06cbbe0ec222b7e5e439495b049293f35
+    # The branch of epistola-contract#167.
+    - if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: epistola-app/epistola-contract
+        ref: d999c7d06cbbe0ec222b7e5e439495b049293f35
+        path: build/epistola-contract
+        persist-credentials: false
+    # With the tools of that repository, not ours. Removed afterwards, so that no scan of this repository sees it.
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: build/epistola-contract
+      env:
+        MISE_EXEC_AUTO_INSTALL: "false"
+      run: |
+        mise install java node pnpm
+        mise exec -- "$GITHUB_WORKSPACE/scripts/client.sh" .
+        rm -rf "$GITHUB_WORKSPACE/build/epistola-contract"

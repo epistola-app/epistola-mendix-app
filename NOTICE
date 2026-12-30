@@ -1,0 +1,6 @@
+Epistola for Mendix
+Copyright 2026 Epistola Nederland B.V.
+
+The module package holds the Epistola Java Client, app.epistola.contract:client-java, unmodified.
+Copyright Epistola Nederland B.V., under the European Union Public Licence 1.2 (EUPL-1.2).
+Its source code: https://github.com/epistola-app/epistola-contract, folder contracts/api/clients/java

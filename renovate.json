@@ -1,0 +1,72 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "labels": ["dependencies", "no-changelog"],
+  "timezone": "Europe/Amsterdam",
+  "prHourlyLimit": 5,
+  "prConcurrentLimit": 10,
+  "minimumReleaseAge": "7 days",
+  "vulnerabilityAlerts": {
+    "description": "A fix for a known vulnerability does not wait out minimumReleaseAge.",
+    "minimumReleaseAge": null,
+    "labels": ["dependencies", "security", "no-changelog"]
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "groupName": "all non-major dependencies",
+    "groupSlug": "non-major"
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The libraries that module.scm names for Mendix; ModuleTest keeps them equal to those of the connector.",
+      "managerFilePatterns": ["/^module/module\\.scm$/"],
+      "matchStrings": ["\\(groupId \"(?<groupId>[^\"]+)\"\\) \\(artifactId \"(?<artifactId>[^\"]+)\"\\) \\(version \"(?<currentValue>[^\"]+)\"\\)"],
+      "depNameTemplate": "{{{groupId}}}:{{{artifactId}}}",
+      "datasourceTemplate": "maven"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Minor and patch updates in one pull request, merged by Renovate once CI is green. Majors each get their own, and a human.",
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "all non-major dependencies",
+      "groupSlug": "non-major",
+      "automerge": true,
+      "automergeType": "pr"
+    },
+    {
+      "description": "The toolchain in a pull request of its own, never automerged: it can change what compiles, or how code is checked.",
+      "matchPackageNames": ["node", "pnpm", "java", "gradle", "typescript"],
+      "groupName": "toolchain",
+      "groupSlug": "toolchain",
+      "automerge": false
+    },
+    {
+      "description": "What the module ships, never automerged: only `mise run test:module` proves it in a Mendix app, and CI cannot run that.",
+      "matchPackageNames": ["com.fasterxml.jackson.core:jackson-databind", "org.jsoup:jsoup"],
+      "groupName": "module libraries",
+      "groupSlug": "module-libraries",
+      "automerge": false
+    },
+    {
+      "description": "Epistola's Java client: a local snapshot until it is on Maven Central (docs/open-questions.md). Turn this on with its first release.",
+      "matchPackageNames": ["app.epistola.contract:client-java"],
+      "enabled": false
+    },
+    {
+      "description": "GitHub Actions in one pull request, never automerged: an action runs with the workflow's token.",
+      "matchManagers": ["github-actions"],
+      "matchDatasources": ["github-tags", "github-releases"],
+      "groupName": "github-actions",
+      "groupSlug": "github-actions",
+      "automerge": false
+    },
+    {
+      "description": "The container that builds the module has the Java of the Mendix version in it.",
+      "matchFileNames": ["module/toolbox/Containerfile"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ]
+}

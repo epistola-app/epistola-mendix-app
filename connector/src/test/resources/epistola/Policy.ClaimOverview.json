@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "document": "Policy.ClaimOverview",
+  "template": "claim-overview",
+  "variants": {
+    "en_US": "en-us",
+    "nl_NL": "nl-nl",
+    "de_DE": "de-de"
+  },
+  "objects": [
+    {
+      "field": "Policy",
+      "entity": "Policy.Policy",
+      "list": false,
+      "source": "input",
+      "attributes": [
+        {
+          "field": "PolicyNumber",
+          "attribute": "Policy.Policy.PolicyNumber",
+          "type": "text"
+        }
+      ],
+      "objects": [
+        {
+          "field": "Claim",
+          "entity": "Policy.Claim",
+          "list": true,
+          "source": "association",
+          "association": "Policy.Claim_Policy",
+          "attributes": [
+            {
+              "field": "ReportedOn",
+              "attribute": "Policy.Claim.ReportedOn",
+              "type": "dateTime"
+            },
+            {
+              "field": "ClaimNumber",
+              "attribute": "Policy.Claim.ClaimNumber",
+              "type": "text"
+            },
+            {
+              "field": "Amount",
+              "attribute": "Policy.Claim.Amount",
+              "type": "decimal"
+            }
+          ],
+          "objects": []
+        }
+      ]
+    }
+  ]
+}

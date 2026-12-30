@@ -1,0 +1,104 @@
+#!/bin/sh
+# Runs in the toolbox container; build.sh starts it. Works on the disk of the container, because a Mendix app has
+# thousands of small files, and copies only the results to /build.
+set -eu
+VERSION=11.12
+PACKAGE=/build/package/Epistola.mpk
+export GRADLE_USER_HOME=/build/gradle
+mkdir -p /work /build/package "$GRADLE_USER_HOME/init.d"
+
+# Mendix gets Java libraries from Maven Central, and client-java is not there yet: scripts/client.sh builds it.
+cat >"$GRADLE_USER_HOME/init.d/client-java.gradle" <<'GRADLE'
+allprojects {
+  repositories {
+    maven {
+      url 'file:///maven'
+      content { includeGroup 'app.epistola.contract' }
+    }
+  }
+}
+GRADLE
+
+timed() { # label, command...
+  label=$1; shift
+  start=$(date +%s%N)
+  "$@" >"/work/$label.log" 2>&1 || { cat "/work/$label.log"; echo "FAILED: $label" >&2; exit 1; }
+  echo "$label: $((($(date +%s%N) - start) / 1000000)) ms"
+}
+
+change() { # label, script...: runs the scripts on the app in this folder as one
+  label=$1; shift
+  { echo '(import (scheme base) (mendix))'; cat "$@" /module/scripts/save.scm; } >"/work/$label.scm"
+  timed "$label" mendix script run ./*.mpr "/work/$label.scm" --fuel 50000000
+}
+
+new_app() { # name
+  timed "$1-create" mendix app create --target-version "$VERSION" --app-name "$1" --output-dir "/work/$1"
+  cd "/work/$1"
+}
+
+module() {
+  new_app Module
+  cp -R /module/javasource/. javasource/
+  cp -R /connector javasource/epistola/
+  change module /module/module.scm
+  diff -r /module/javasource/epistola/actions javasource/epistola/actions || {
+    echo "module.scm and javasource/epistola/actions declare a different action; copy the declaration above." >&2
+    exit 1
+  }
+  timed module-export mendix script run ./*.mpr -e "(export-module! 'Epistola \"/build/package\" 'replace)"
+  add_licences
+}
+
+# The Marketplace wants the licences in the package. Those of the libraries come out of the libraries themselves.
+add_licences() {
+  mkdir -p /work/licences/libraries
+  cd /work/licences
+  cp /LICENSE license.txt
+  cp /NOTICE notice.txt
+  unzip -qj "$PACKAGE" 'vendorlib/*' -d libraries
+  for library in libraries/*.jar; do
+    texts=$(unzip -Z1 "$library" | grep -iE '^META-INF/(.*/)?[^/]*(licen[cs]e|notice)[^/]*$') || {
+      echo "$library holds no licence; find out which one it has." >&2
+      exit 1
+    }
+    printf '\n%s\n%s\n' "================ $(basename "$library")" "$texts"
+    for text in $texts; do
+      printf '\n---- %s\n\n' "$text"
+      if unzip -p "$library" "$text" | cmp -s - license.txt; then
+        echo "Apache License 2.0, the same text as license.txt"
+      else
+        unzip -p "$library" "$text"
+      fi
+    done
+  done >third-party-licenses.txt
+  jar --update --no-manifest --file "$PACKAGE" license.txt notice.txt third-party-licenses.txt
+}
+
+test_app() {
+  new_app Insurer
+  cp /module/test-app/logo.png .
+  cp -R /module/test-app/javasource/. javasource/
+  timed import mendix script run ./*.mpr -e "(import-module! \"$PACKAGE\")"
+  change test-app /module/test-app/domain.scm /module/test-app/templates.scm /module/test-app/microflows.scm
+  # The converter needs the model; run_app needs everything.
+  rm -rf /build/Insurer && mkdir /build/Insurer
+  cp -R ./*.mpr mprcontents /build/Insurer/
+  tar -C /work -cf /build/Insurer.tar Insurer
+}
+
+run_app() { # serves the test app with the converted documents
+  tar -C /work -xf /build/Insurer.tar
+  cd /work/Insurer
+  mkdir -p resources
+  cp -R /build/converted/resources/. resources/
+  exec mendix app run ./*.mpr --fresh-data
+}
+
+case "${1:-module}" in
+  module) module ;;
+  test-app) module; test_app ;;
+  run-app) run_app ;;
+  new-mappings) cp -R /build/converted/resources/. /work/Insurer/deployment/model/resources/ ;;
+  *) echo "Unknown task $1" >&2; exit 2 ;;
+esac
