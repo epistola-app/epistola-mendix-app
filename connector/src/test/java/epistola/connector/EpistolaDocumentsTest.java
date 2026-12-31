@@ -134,7 +134,7 @@ class EpistolaDocumentsTest {
         for (Request request : requests) {
             assertTrue(
                     request.header("User-agent")
-                            .matches("epistola-contract/\\d+\\.\\d+\\.\\d+ epistola-mendix/" + version),
+                            .matches("epistola-contract/\\d+\\.\\d+\\.\\d+(-\\S+)? epistola-mendix/" + version),
                     request.header("User-agent"));
             assertFalse(request.header("X-ep-node-id").isBlank());
             assertFalse(request.header("X-ep-node-id").equals("missing"));

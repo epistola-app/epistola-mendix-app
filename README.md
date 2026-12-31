@@ -68,7 +68,6 @@ content security policy keeps it from sending anything.
 ## Developing
 
 ```bash
-mise run client ../epistola-contract   # first, until Epistola's Java client is released: builds it from a checkout
 mise run test          # converter and connector
 mise run lint          # formatting and types
 mise run format

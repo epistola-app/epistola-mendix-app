@@ -16,7 +16,6 @@ package are results. For using it, see [`docs/module.md`](../docs/module.md).
 ## Commands
 
 ```bash
-mise run client ../epistola-contract   # first, until Epistola's Java client is released
 mise run module        # build/package/Epistola.mpk
 mise run test:module   # build, start the test app, test, stop
 ```

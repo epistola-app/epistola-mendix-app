@@ -9,9 +9,8 @@ owner's model.
 Install [mise](https://mise.jdx.dev), then:
 
 ```bash
-mise install                           # Node, pnpm, Java and the checks
-mise run setup                         # dependencies and the Git hooks
-mise run client ../epistola-contract   # until Epistola's Java client is released
+mise install     # Node, pnpm, Java and the checks
+mise run setup   # dependencies and the Git hooks
 mise run test
 ```
 

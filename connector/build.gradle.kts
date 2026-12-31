@@ -9,12 +9,16 @@ version = "0.1.0"
 
 repositories {
     mavenCentral()
-    // Until client-java is released: ../scripts/client.sh builds it.
-    maven(rootDir.resolve("../build/maven")) { content { includeGroup("app.epistola.contract") } }
+    // Epistola's own registry: it also has the pre-releases of client-java, which Maven Central does not.
+    // Only what Epistola signed is accepted from it: gradle/verification-metadata.xml.
+    maven("https://packages.epistola.app/maven") {
+        name = "EpistolaPackages"
+        content { includeGroup("app.epistola.contract") }
+    }
 }
 
 dependencies {
-    implementation("app.epistola.contract:client-java:2.2-SNAPSHOT")
+    implementation("app.epistola.contract:client-java:2.2.0-rc.4")
     implementation("com.fasterxml.jackson.core:jackson-databind:2.23.1")
     implementation("org.jsoup:jsoup:1.24.1")
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
