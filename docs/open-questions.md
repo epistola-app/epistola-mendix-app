@@ -9,11 +9,10 @@
 
 ## Needs another release
 
-- **Epistola's Java client on Maven Central.** Mendix gets the libraries of a module there, so the module cannot be released
-  before [epistola-contract#167](https://github.com/epistola-app/epistola-contract/pull/167) is. Then: the released version in
-  `connector/build.gradle.kts` and `module/module.scm`, and remove `scripts/client.sh`, the task `client`, and what reads
-  `build/maven` in `connector/build.gradle.kts`, `module/build.sh`, `module/test.sh` and `module/scripts/in-container.sh`, and
-  `.github/actions/java-client` with its three uses.
+- **Epistola's Java client on Maven Central.** Mendix gets the libraries of a module there. Our own build takes 2.2.0-rc.4 from
+  `packages.epistola.app`, but the app of a customer would not find it. So the module cannot be released before the client is. Then:
+  the released version in `connector/build.gradle.kts` and `module/module.scm`, and remove `packages.epistola.app` from
+  `module/scripts/in-container.sh`, so that our test finds the client the way a customer does.
 
 ## Not proven
 

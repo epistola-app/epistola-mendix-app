@@ -44,15 +44,16 @@
     },
     {
       "description": "What the module ships, never automerged: only `mise run test:module` proves it in a Mendix app, and CI cannot run that.",
-      "matchPackageNames": ["com.fasterxml.jackson.core:jackson-databind", "org.jsoup:jsoup"],
+      "matchPackageNames": ["app.epistola.contract:client-java", "com.fasterxml.jackson.core:jackson-databind", "org.jsoup:jsoup"],
       "groupName": "module libraries",
       "groupSlug": "module-libraries",
       "automerge": false
     },
     {
-      "description": "Epistola's Java client: a local snapshot until it is on Maven Central (docs/open-questions.md). Turn this on with its first release.",
+      "description": "Epistola's Java client: our own, so no waiting. Its pre-releases are on Epistola's registry only (docs/open-questions.md).",
       "matchPackageNames": ["app.epistola.contract:client-java"],
-      "enabled": false
+      "registryUrls": ["https://packages.epistola.app/maven", "https://repo.maven.apache.org/maven2"],
+      "minimumReleaseAge": null
     },
     {
       "description": "GitHub Actions in one pull request, never automerged: an action runs with the workflow's token.",

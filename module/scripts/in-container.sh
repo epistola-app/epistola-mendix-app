@@ -7,12 +7,13 @@ PACKAGE=/build/package/Epistola.mpk
 export GRADLE_USER_HOME=/build/gradle
 mkdir -p /work /build/package "$GRADLE_USER_HOME/init.d"
 
-# Mendix gets Java libraries from Maven Central, and client-java is not there yet: scripts/client.sh builds it.
+# Mendix gets Java libraries from Maven Central. Pre-releases of client-java are only on Epistola's own registry.
 cat >"$GRADLE_USER_HOME/init.d/client-java.gradle" <<'GRADLE'
 allprojects {
   repositories {
     maven {
-      url 'file:///maven'
+      name = 'EpistolaPackages'
+      url = 'https://packages.epistola.app/maven'
       content { includeGroup 'app.epistola.contract' }
     }
   }

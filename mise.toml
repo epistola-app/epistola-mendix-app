@@ -24,10 +24,6 @@ description = "Connector tests; with EPISTOLA_URL set also against a running Epi
 dir = "connector"
 run = "./gradlew test"
 
-[tasks.client]
-description = "Build Epistola's Java client from a checkout of epistola-contract, until it is released"
-run = "scripts/client.sh"
-
 [tasks.module]
 description = "Build the Mendix module package (module/build/package/Epistola.mpk)"
 run = "module/build.sh"

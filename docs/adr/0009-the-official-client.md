@@ -28,4 +28,4 @@ tell Mendix about the EUPL when we submit the module, with [this text](../market
   work under its own licence. Change it in epistola-contract.
 - Only `EpistolaDocuments` knows the client. If the Marketplace does not accept it, nothing else has to change.
 - The module cannot be released before the client is on Maven Central, because Mendix gets its libraries there. Until then
-  `scripts/client.sh` builds it.
+  we build with a pre-release from Epistola's own registry, `packages.epistola.app`.

@@ -25,7 +25,7 @@ start() {
   MX_Epistola_Tenant="$EPISTOLA_TENANT" MX_Epistola_Registry="$EPISTOLA_REGISTRY" MX_Epistola_Namespace="$EPISTOLA_NAMESPACE"
   MX_Epistola_Catalog="$CATALOG" MX_Epistola_ApiKey="$EPISTOLA_API_KEY"
   export MX_Epistola_Url MX_Epistola_Tenant MX_Epistola_Registry MX_Epistola_Namespace MX_Epistola_Catalog MX_Epistola_ApiKey
-  podman run -d --name "$CONTAINER" -p "127.0.0.1:$PORT:8080" -v "$PWD:/module:ro" -v "$PWD/build:/build" -v "$PWD/../build/maven:/maven:ro" \
+  podman run -d --name "$CONTAINER" -p "127.0.0.1:$PORT:8080" -v "$PWD:/module:ro" -v "$PWD/build:/build" \
     -e MX_Epistola_Url -e MX_Epistola_Tenant -e MX_Epistola_Registry -e MX_Epistola_Namespace -e MX_Epistola_Catalog -e MX_Epistola_ApiKey \
     localhost/epistola-mendix-toolbox:latest sh /module/scripts/in-container.sh run-app >/dev/null
   echo "Starting the app..."

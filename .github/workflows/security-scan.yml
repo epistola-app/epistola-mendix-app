@@ -27,7 +27,6 @@ jobs:
         with:
           install_args: java node pnpm trivy
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
-      - uses: ./.github/actions/java-client
       - run: ./gradlew cyclonedxDirectBom
         working-directory: connector
       - run: trivy sbom --severity HIGH,CRITICAL --format sarif --output trivy.sarif connector/build/reports/cyclonedx-direct/bom.json
