@@ -17,7 +17,7 @@ import { imageSize, imageType } from '../epistola/images.ts';
 import { issueList } from './issues.ts';
 import type { Issue } from '../epistola/issues.ts';
 import { shortPattern } from './formats.ts';
-import { PT_PER_PX, background, borders, cellStyle, documentStyle, hasBorders, inherit, px, textStyles, type TextStyle } from './styles.ts';
+import { PT_PER_PX, background, borders, cellStyle, documentStyle, hasBorders, inherit, textStyles, type TextStyle } from './styles.ts';
 import { contains, encode } from '../epistola/bytes.ts';
 
 /** A converted Document Template, with what only matters in Mendix. */

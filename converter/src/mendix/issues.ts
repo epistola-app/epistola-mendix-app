@@ -1,5 +1,9 @@
 import { IssueList, type Severity } from '../epistola/issues.ts';
 
+/** Rules do not solve everything. Who wants the rest done as well, can ask here. */
+export const SUPPORT_URL = 'https://epistola.app';
+export const SUPPORT_EMAIL = 'support+mendix@epistola.app';
+
 /** What the converter cannot carry over from Mendix. */
 export const ISSUES = {
   conditionalRow: ['fix', 'Table row with a condition. The row is always shown.'],

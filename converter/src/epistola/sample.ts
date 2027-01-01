@@ -10,8 +10,8 @@ const REALISTIC: [RegExp, string[]][] = [
   [/address|street|location/i, ['Voorbeeldstraat 12', 'Testlaan 8', 'Demoweg 3']],
   [/mail/i, ['sanne@example.com']],
   [/phone/i, ['030 000 00 00']],
-  [/number|code|id$/i, ['2027-0042', '2027-0043', '2027-0044']],
-  [/descr|desc$|text/i, ['Fictional example text.']],
+  [/(number|code|id$)/i, ['2027-0042', '2027-0043', '2027-0044']],
+  [/(descr|desc$|text)/i, ['Fictional example text.']],
   [/name|label|title/i, ['Example A', 'Example B', 'Example C']],
 ];
 

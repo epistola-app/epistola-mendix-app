@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { SUPPORT_URL, convertApp, incomplete, releaseVersion } from './index.ts';
+import { SUPPORT_EMAIL, SUPPORT_URL, convertApp, incomplete, releaseVersion } from './index.ts';
 import { readAppFile } from './mendix/node.ts';
 
 const USAGE = `Converts the old Document Templates of a Mendix app to Epistola. Changes nothing in the app.
@@ -34,7 +34,8 @@ for (const document of documents) {
   console.log(`\n${document.name}: ${fixes ? `${fixes} to fix` : 'converted'}`);
   for (const issue of document.issues) console.log(`  ${issue.severity.padEnd(5)} ${issue.message} (${issue.subject})`);
 }
-if (documents.some((document) => document.issues.length)) console.log(`\nNeed help with these points? Epistola offers support: ${SUPPORT_URL}`);
+if (documents.some((document) => document.issues.length))
+  console.log(`\nNeed help with these points? Epistola offers support: ${SUPPORT_EMAIL} or ${SUPPORT_URL}`);
 if (values.out && documents.length) {
   const folder = path.join(values.out, 'resources', 'epistola');
   mkdirSync(folder, { recursive: true });
