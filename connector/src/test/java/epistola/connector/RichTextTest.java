@@ -34,6 +34,22 @@ class RichTextTest {
                 convert("<ul> <li>One <ol><li>Two</li></ol></li> </ul>"));
     }
 
+    private static String item(String text) {
+        return "{'type':'list_item','content':[{'type':'paragraph','content':[{'type':'text','text':'" + text
+                + "'}]}]}";
+    }
+
+    @Test
+    void keepsTheNumbersOfAList() throws JsonProcessingException {
+        assertEquals(
+                "[{'type':'ordered_list','content':[" + item("a") + "," + item("b") + "],'attrs':{'order':5}},"
+                        + "{'type':'ordered_list','content':[" + item("c") + "," + item("d")
+                        + "],'attrs':{'order':9}}]",
+                convert("<ol start=5><li>a</li><li value=6>b</li><li value=9>c</li><li>d</li></ol>"));
+        assertEquals("[{'type':'ordered_list','content':[" + item("a") + "]}]", convert("<ol start=x><li>a</li></ol>"));
+        assertEquals("[{'type':'bullet_list','content':[" + item("a") + "]}]", convert("<ul><li value=4>a</li></ul>"));
+    }
+
     @Test
     void keepsSafeLinksOnly() throws JsonProcessingException {
         assertEquals(

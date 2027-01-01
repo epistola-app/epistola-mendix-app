@@ -1,45 +1,54 @@
 import { text, view } from '../epistola/bytes.ts';
 
-/** Reads the parts of BSON that a Mendix model uses. Binary values stay byte arrays. */
+/** Reads the parts of BSON that a Mendix model uses. Binary values stay byte arrays. Refuses a damaged file. */
 export function readBson(bytes: Uint8Array): Record<string, any> {
   const data = view(bytes);
   let at = 0;
 
-  const name = (): string => {
-    const end = bytes.indexOf(0, at);
-    const result = text(bytes, at, end);
-    at = end + 1;
-    return result;
+  /** Goes `size` bytes on. A size that leads back, or out of the document, would never end or read something else. */
+  const skip = (size: number, smallest: number, end: number): void => {
+    if (size < smallest || at + size > end) throw new Error('The app file is damaged: a part of the model has an impossible size.');
+    at += size;
   };
 
-  const document = (): Record<string, any> => {
-    const end = at + data.getInt32(at, true);
+  const name = (end: number): string => {
+    const start = at;
+    skip(bytes.indexOf(0, at) + 1 - at, 1, end);
+    return text(bytes, start, at - 1);
+  };
+
+  const document = (limit: number): Record<string, any> => {
+    const start = at;
+    skip(4, 4, limit);
+    const end = start + data.getInt32(start, true);
+    if (end < start + 5 || end > limit) throw new Error('The app file is damaged: a part of the model has an impossible size.');
     const result: Record<string, any> = {};
-    at += 4;
     while (at < end - 1) {
       const type = bytes[at++]!;
-      const key = name();
-      result[key] = value(type);
+      const key = name(end);
+      result[key] = value(type, end);
     }
     at = end;
     return result;
   };
 
-  const value = (type: number): unknown => {
+  const value = (type: number, end: number): unknown => {
     const start = at;
     switch (type) {
       case 0x01:
         at += 8;
         return data.getFloat64(start, true);
       case 0x02:
-        at += 4 + data.getInt32(start, true);
+        skip(4, 4, end);
+        skip(data.getInt32(start, true), 1, end);
         return text(bytes, start + 4, at - 1);
       case 0x03:
-        return document();
+        return document(end);
       case 0x04:
-        return Object.values(document());
+        return Object.values(document(end));
       case 0x05:
-        at += 5 + data.getInt32(start, true);
+        skip(5, 5, end);
+        skip(data.getInt32(start, true), 0, end);
         return bytes.subarray(start + 5, at);
       case 0x08:
         at += 1;
@@ -60,5 +69,5 @@ export function readBson(bytes: Uint8Array): Record<string, any> {
     }
   };
 
-  return document();
+  return document(bytes.length);
 }

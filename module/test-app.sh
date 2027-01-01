@@ -18,9 +18,8 @@ running() { # and on the port that we want
   [ "$(curl -s -m 2 -o /dev/null -w '%{http_code}' "$TEST_APP_URL")" = 200 ] && podman container exists "$APP"
 }
 
-outdated() { # whether anything that the app is built from has changed
-  [ ! -f build/Insurer.tar ] ||
-    [ -n "$(find module.scm letters.scm javasource javascriptsource scripts test-app toolbox ../connector/src/main ../LICENSE ../NOTICE -newer build/Insurer.tar)" ]
+outdated() { # result, sources...: whether any of them changed since it was made
+  [ ! -f "$1" ] || { result=$1; shift; [ -n "$(find "$@" -newer "$result")" ]; }
 }
 
 wait_for() { # name, container, curl arguments...: until it answers with 200
@@ -41,8 +40,13 @@ start() {
   mkdir -p build
   echo "Starting Epistola..."
   compose up -d epistola
-  if outdated; then
-    echo "Building the module and the app, about a minute..."
+  PACKAGE=build/package/Epistola.mpk
+  if outdated $PACKAGE module.scm letters.scm javasource javascriptsource themesource scripts toolbox ../connector/src/main ../LICENSE ../NOTICE; then
+    echo "Building the module, half a minute..."
+    ./build.sh
+  fi
+  if outdated build/Insurer.tar $PACKAGE test-app scripts toolbox; then
+    echo "Building the app, a quarter of a minute..."
     podman rm -f "$APP" >/dev/null 2>&1 || true
     ./build.sh test-app
   fi

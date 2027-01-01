@@ -212,7 +212,7 @@ function domainModel(): Props[] {
       AutoRenew: 'Boolean',
       Remarks: 'String',
     }),
-    Customer: entity('Customer', { FullName: 'String', Address: 'String', PostalCode: 'String', City: 'String' }),
+    Customer: entity('Customer', { FullName: 'String', BirthDate: 'DateTime', Address: 'String', PostalCode: 'String', City: 'String' }),
     Coverage: entity('Coverage', { Name: 'String', InsuredAmount: 'Decimal', Premium: 'Decimal', SortOrder: 'Integer' }),
     Claim: entity('Claim', { ClaimNumber: 'String', ReportedOn: 'DateTime', Amount: 'Decimal' }),
   };
@@ -230,6 +230,7 @@ function domainModel(): Props[] {
       Associations: [
         3,
         association('Policy_Customer', 'Policy', 'Customer'),
+        association('Policy_Replaces', 'Policy', 'Policy'),
         association('Coverage_Policy', 'Coverage', 'Policy'),
         association('Claim_Policy', 'Claim', 'Policy'),
       ],
@@ -287,6 +288,7 @@ function documents(): Props[] {
                   [35, 65],
                   [
                     pair('Policyholder', 'Verzekeringnemer', field('Customer.FullName', {}, CUSTOMER)),
+                    pair('Date of birth', 'Geboortedatum', field('Customer.BirthDate', {}, CUSTOMER)),
                     pair('Address', 'Adres', field('Customer.Address', {}, CUSTOMER)),
                     pair(
                       'City',

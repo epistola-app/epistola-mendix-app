@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { buildCatalog, releaseVersion } from '../src/epistola/catalog.ts';
+import { buildCatalog, languageTag, releaseVersion, variantKey } from '../src/epistola/catalog.ts';
+import { imageSize } from '../src/epistola/images.ts';
 import { IssueList } from '../src/epistola/issues.ts';
-import { expression, fieldPath, textBlock, toKey, type TemplateDocument } from '../src/epistola/template.ts';
+import { distinct, expression, fieldPath, textBlock, toKey, type TemplateDocument } from '../src/epistola/template.ts';
 
 const folder = path.join(import.meta.dirname, '../src/epistola');
 
@@ -72,6 +73,26 @@ describe('the general part', () => {
     for (const name of names) assert.match(`${toKey(name)}-12`, /^(?=.{3,50}$)[a-z0-9]+(-[a-z0-9]+)*$/);
   });
 
+  it('gives names with the same key a number', () => {
+    assert.deepEqual(distinct(['logo', 'seal', 'logo', 'logo-2', 'logo']), ['logo', 'seal', 'logo-2', 'logo-2-2', 'logo-3']);
+  });
+
+  it('writes the code of a language as the web does', () => {
+    assert.equal(languageTag('sr_Latn_RS'), 'sr-Latn-RS');
+    assert.equal(variantKey('sr_Latn_RS'), 'sr-latn-rs');
+  });
+
+  it('reads how large an image is', () => {
+    const svg = (tag: string) => imageSize(new TextEncoder().encode(`<?xml version="1.0"?><!-- Logo -->${tag}<path/></svg>`), 'image/svg+xml');
+    assert.deepEqual(svg('<svg viewBox="0 0 300 50">'), [300, 50]);
+    assert.deepEqual(svg("<svg viewBox='0,0,300,50'>"), [300, 50]);
+    assert.deepEqual(svg('<svg width="300" height="50">'), [300, 50]);
+    assert.deepEqual(svg('<svg width="72pt" height="36pt" viewBox="0 0 10 10">'), [96, 48]);
+    assert.deepEqual(svg('<svg width="100%" height="100%" viewBox="0 0 30 10">'), [30, 10]);
+    assert.deepEqual(svg('<svg width="60" viewBox="0 0 30 10">'), [60, 20]);
+    assert.equal(svg('<svg stroke-width="3">'), null);
+  });
+
   it('writes paths that an expression understands', () => {
     assert.equal(fieldPath('', 'name'), 'name');
     assert.equal(fieldPath('customer', 'first name'), 'customer.`first name`');
@@ -83,6 +104,7 @@ describe('the general part', () => {
   });
 
   it('gives every conversion a version of its own', () => {
-    assert.equal(releaseVersion(new Date('2027-01-05T09:30:00Z')), '2027.105.930');
+    assert.equal(releaseVersion(new Date('2027-01-05T09:30:07Z')), '2027.105.93007');
+    assert.equal(releaseVersion(new Date('2027-01-05T00:00:07Z')), '2027.105.7');
   });
 });

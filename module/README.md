@@ -7,6 +7,7 @@ package are results. For using it, see [`docs/module.md`](../docs/module.md).
 | --- | --- |
 | `module.scm` | Constants, the action that makes a document, and the Java libraries, in the script language of the Mendix CLI |
 | `letters.scm` | Letters: entities, actions, pages and who may do what ([`docs/letters.md`](../docs/letters.md)) |
+| `themesource/` | The style of those pages, in the colours of the app that they are in |
 | `javasource/epistola/actions`, `javascriptsource` | The actions. Only the part between `BEGIN USER CODE` and `END USER CODE` is ours |
 | `javasource/epistola/implementation` | The link between Mendix and the connector |
 | `../connector/src/main` | The connector, copied into the module as source |
@@ -41,6 +42,9 @@ Without a licence, Mendix stops an app after a while. `mise run test-app` starts
 once, and who closes the browser stays signed in for ten minutes. The tests need all six, so sign out before you run them.
 
 ## How the test works
+
+Mendix downloads the libraries of the module. The build compares them with those that Gradle accepted for the connector, where
+Epistola's client needs a valid signature, and stops when one differs.
 
 The Mendix CLI makes a new app, imports the package, and adds the test app. The converter reads that app, as it would read
 a customer's. Then the app runs, and `TestEndpoint.java` lets the tests start a microflow as a user with a language and a

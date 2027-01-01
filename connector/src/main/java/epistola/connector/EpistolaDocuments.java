@@ -55,10 +55,14 @@ public final class EpistolaDocuments {
     }
 
     /**
-     * @param form where the person completes the document, while it waits for that; it works once, and for minutes
+     * @param form where the person completes the document, while it waits for that; it works once, and for minutes. Null
+     *     when nobody can any more
      * @param problem why it failed
      */
     public record Progress(UUID request, State state, URI form, String problem) {}
+
+    /** A PDF that Epistola still has too, until {@link EpistolaDocuments#forget}. */
+    public record Pdf(UUID document, byte[] content) {}
 
     private final CatalogsApi catalogs;
     private final TemplatesApi templates;
@@ -84,8 +88,8 @@ public final class EpistolaDocuments {
         this.patience = patience;
     }
 
-    /** Makes a PDF of an old Document Template, and deletes it in Epistola once the app has it. */
-    public byte[] generate(Catalog catalog, DocumentMapping mapping, String language, Map<String, Object> data) {
+    /** Makes a PDF of an old Document Template. */
+    public Pdf generate(Catalog catalog, DocumentMapping mapping, String language, Map<String, Object> data) {
         return generate(
                 mapping.document(),
                 request(catalog, mapping.template(), data)
@@ -93,15 +97,14 @@ public final class EpistolaDocuments {
     }
 
     /** Makes a PDF of any template, without asking anybody for anything. */
-    public byte[] generate(Catalog catalog, String template, Map<String, Object> data) {
+    public Pdf generate(Catalog catalog, String template, Map<String, Object> data) {
         return generate(template, request(catalog, template, data));
     }
 
-    private byte[] generate(String name, GenerateDocumentRequest request) {
+    private Pdf generate(String name, GenerateDocumentRequest request) {
         try {
             GeneratedDocument document = generator.generate(tenant, request);
-            generation.deleteDocument(tenant, document.documentId());
-            return document.content();
+            return new Pdf(document.documentId(), document.content());
         } catch (ApiException e) {
             throw refused(e);
         } catch (DocumentGenerationException e) {
@@ -187,8 +190,9 @@ public final class EpistolaDocuments {
      *
      * @param language of the form, such as {@code nl_NL}
      * @param returnTo where the browser goes afterwards; Epistola must allow that address
+     * @return the request; keep it first, and then ask for its {@link #progress}, which has the address of the form
      */
-    public Progress start(
+    public UUID start(
             Catalog catalog,
             String template,
             String title,
@@ -201,8 +205,7 @@ public final class EpistolaDocuments {
                         .title(title)
                         .locale(language.replace('_', '-'))
                         .returnUrl(returnTo));
-        UUID job = call(() -> generation.generateDocument(tenant, request).getRequestId());
-        return progress(job);
+        return call(() -> generation.generateDocument(tenant, request).getRequestId());
     }
 
     /** How far a document is now. */
@@ -223,9 +226,10 @@ public final class EpistolaDocuments {
             case FAILED -> State.FAILED;
             default -> State.BUSY;
         };
-        URI form = state == State.WAITING && job.getInteractive() != null
-                ? URI.create(job.getInteractive().getUrl())
-                : null;
+        // Without an address when the form is closed, or when another API key started it.
+        String address =
+                job.getInteractive() == null ? null : job.getInteractive().getUrl();
+        URI form = state == State.WAITING && address != null ? URI.create(address) : null;
         return new Progress(request, state, form, state == State.FAILED ? problem(request, job) : null);
     }
 
@@ -246,17 +250,16 @@ public final class EpistolaDocuments {
                 .getFirst());
     }
 
-    /** The PDF of a document that is done. Epistola keeps it until {@link #forget}. */
-    public byte[] download(UUID request) {
+    /** The PDF of a document that is done. */
+    public Pdf download(UUID request) {
         UUID document = item(request).getDocumentId();
-        return call(() -> generation.downloadDocument(tenant, document));
+        return new Pdf(document, call(() -> generation.downloadDocument(tenant, document)));
     }
 
-    /** Deletes the PDF in Epistola. */
-    public void forget(UUID request) {
-        UUID document = item(request).getDocumentId();
+    /** Deletes a PDF in Epistola. Only do this once the app has stored it. */
+    public void forget(Pdf pdf) {
         call(() -> {
-            generation.deleteDocument(tenant, document);
+            generation.deleteDocument(tenant, pdf.document());
             return null;
         });
     }

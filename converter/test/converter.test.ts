@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, describe, it } from 'node:test';
-import { readApp, type MendixApp, type MxElement } from '../src/mendix/app.ts';
+import { incomplete, members, readApp, type MendixApp, type MxElement } from '../src/mendix/app.ts';
 import { readBson } from '../src/mendix/bson.ts';
 import { convertApp } from '../src/mendix/bundle.ts';
 import type { Block } from '../src/epistola/template.ts';
@@ -60,6 +60,76 @@ describe('reading an app', () => {
     const own = openSqlite(readFileSync(file));
     assert.deepEqual(own.columns('Unit'), ['UnitID', 'Title', 'Size', 'Contents']);
     assert.deepEqual(plain([...own.rows('Unit')]), plain(expected));
+  });
+
+  // Sizes and page numbers come out of the file. Without a check, each of these goes on forever or fills the memory.
+  it('stops at a damaged part of the model', () => {
+    const damaged = (at: number, size: number) => {
+      const bytes = writeBson({ text: 'abc', more: { a: 1 } });
+      bytes.writeInt32LE(size, at);
+      return () => readBson(bytes);
+    };
+    const size = 4 + 1 + 'text\0'.length; // where the size of the text is
+    for (const wrong of [-size, 0, 1_000, 2 ** 31 - 1]) assert.throws(damaged(size, wrong), /The app file is damaged/, `${wrong}`);
+    for (const wrong of [-1, 0, 4, 1_000]) assert.throws(damaged(0, wrong), /The app file is damaged/, `${wrong}`);
+    assert.throws(() => readBson(Buffer.from([20, 0, 0, 0, 2, 65, 65, 65])), /The app file is damaged/);
+  });
+
+  it('stops at a damaged database', () => {
+    const file = path.join(folder, 'damaged.db');
+    const db = new DatabaseSync(file);
+    db.exec('pragma page_size = 512; create table Unit(UnitID integer, Contents blob)');
+    for (let i = 0; i < 200; i++) db.prepare('insert into Unit values(?,?)').run(i, Buffer.alloc(i === 7 ? 3000 : 60, 1));
+    const { rootpage } = db.prepare("select rootpage from sqlite_schema where name = 'Unit'").get() as { rootpage: number };
+    db.close();
+    const sound = readFileSync(file);
+    const rows = (change: (bytes: Buffer) => void) => () => {
+      const bytes = Buffer.from(sound);
+      change(bytes);
+      return [...openSqlite(bytes).rows('Unit')].length;
+    };
+    const root = (rootpage - 1) * 512;
+    assert.equal(sound[root], 5, 'the table has pages below its first one');
+    assert.equal(rows(() => {})(), 200);
+    const child = root + sound.readUInt16BE(root + 12); // the first cell of the root: a page number
+    const leaf = (sound.readUInt32BE(child) - 1) * 512;
+    const record = leaf + sound.readUInt16BE(leaf + 8);
+    const damage: Record<string, (bytes: Buffer) => void> = {
+      'a page that leads to itself': (bytes) => bytes.writeUInt32BE(rootpage, child),
+      'a page that is used twice': (bytes) => bytes.writeUInt32BE(bytes.readUInt32BE(root + 8), child),
+      'a page that does not exist': (bytes) => bytes.writeUInt32BE(99_999, child),
+      'a row without an end': (bytes) => bytes.fill(0xff, record, record + 20),
+      'a header larger than its row': (bytes) => bytes.fill(0x7f, record + 2, record + 3),
+    };
+    for (const [name, change] of Object.entries(damage)) assert.throws(rows(change), /The app file is damaged/, name);
+  });
+
+  it('refuses a name that leads to another folder', () => {
+    const file = buildDemoApp(path.join(folder, 'forged', 'App.mpr'));
+    const bytes = readFileSync(file);
+    const at = bytes.indexOf('PolicySchedule\0');
+    assert.ok(at > 0);
+    for (let from = at; from >= 0; from = bytes.indexOf('PolicySchedule\0', from + 1)) bytes.write('x/../../../vic', from);
+    assert.throws(() => readApp({ mpr: bytes }), /it has a document with the name "Policy.x\/..\/..\/..\/vic"/);
+  });
+
+  it('warns when a part of the app folder is missing', () => {
+    const file = buildDemoApp(path.join(folder, 'partial', 'App.mpr'), { split: true });
+    const complete = readAppFile(file);
+    assert.equal(incomplete(complete), null);
+    let lost = '';
+    const partial = readApp({
+      mpr: readFileSync(file),
+      unit: (unit) => {
+        const content = readFileSync(path.join(path.dirname(file), unit));
+        if (lost || !content.includes('ClaimOverview') || !content.includes('DocumentTemplates$DocumentTemplate')) return content;
+        lost = unit;
+        return undefined;
+      },
+    });
+    assert.ok(lost);
+    assert.equal(partial.documents.length, 3);
+    assert.match(incomplete(partial)!, /^1 part of this app could not be found, so documents may be missing/);
   });
 
   it('finds documents, attributes, associations, images and usage', () => {
@@ -134,7 +204,7 @@ describe('converting a document', () => {
     assert.deepEqual([customer.source, customer.association, customer.list], ['association', 'Policy.Policy_Customer', false]);
     assert.deepEqual(
       customer.attributes.map((a) => a.attribute),
-      ['Policy.Customer.FullName', 'Policy.Customer.Address', 'Policy.Customer.PostalCode', 'Policy.Customer.City'],
+      ['Policy.Customer.FullName', 'Policy.Customer.BirthDate', 'Policy.Customer.Address', 'Policy.Customer.PostalCode', 'Policy.Customer.City'],
     );
     const coverage = root!.objects.find((o) => o.field === 'Coverage')!;
     assert.equal(coverage.list, true);
@@ -184,6 +254,126 @@ describe('converting a document', () => {
     assert.equal(policy.page.orientation, 'portrait');
     const landscape = { ...document('ClaimOverview').element, PageWidth: '11.693', PageHeight: '8.268' };
     assert.equal(convertDocument(app, { name: 'x', element: landscape }).page.orientation, 'landscape');
+  });
+
+  /** A document of the demo app with something changed in it. */
+  const changed = (name: string, change: (element: MxElement) => void, from: MendixApp = app) => {
+    const copy = structuredClone(document(name).element);
+    change(copy);
+    return convertDocument(from, { name: `Policy.${name}`, element: copy });
+  };
+  const all = (node: any, type: string): MxElement[] =>
+    node && typeof node === 'object' ? [...(node.$Type?.endsWith(type) ? [node] : []), ...Object.values(node).flatMap((v) => all(v, type))] : [];
+  const printing = (node: MxElement, attribute: string) => all(node, 'DynamicLabel').find((label) => label.AttributeRef.Attribute === attribute)!;
+  const sortOn = (attribute: string) => (node: MxElement) => {
+    element(node, 'GridSortItem')!.AttributeRef.Attribute = attribute;
+  };
+
+  it('sorts on what Mendix sorts on', () => {
+    // A JSONata order-by refuses a boolean, and the caption of a value sorts differently in every language.
+    const order = (attribute: string) => changed('CustomerOverview', sortOn(attribute));
+    assert.equal(raw(blocks(order('Policy.Policy.AutoRenew').variants, 'datatable')[0]), '[Policy^(<(AutoRenew ? 1 : 0))]');
+    const byValue = order('Policy.Policy.Frequency');
+    assert.equal(raw(blocks(byValue.variants, 'datatable')[0]), '[Policy^(<Frequency)]');
+    assert.deepEqual(byValue.objects[1]!.attributes[0], { field: 'Frequency', attribute: 'Policy.Policy.Frequency', type: 'text' });
+  });
+
+  it('gives an attribute a field for each way it is used', () => {
+    const both = changed('RenewalLetter', (node) => {
+      printing(node, 'Policy.Customer.FullName').AttributeRef = { ...printing(node, 'Policy.Policy.Remarks').AttributeRef };
+    });
+    assert.deepEqual(
+      both.objects[0]!.attributes.map(({ field, type }) => [field, type]),
+      [
+        ['Remarks', 'text'],
+        ['Remarks_html', 'html'],
+      ],
+    );
+    assert.equal(blocks(both.variants, 'richTextVariable')[0]!.props!.binding, 'Policy.Remarks_html');
+    assert.match(JSON.stringify(both.variants[0]!.blocks), /"expression":"Policy.Remarks"/);
+  });
+
+  it('keeps an attribute apart from an object with the same name', () => {
+    const result = changed('PolicySchedule', (node) => {
+      for (const label of all(node, 'DynamicLabel'))
+        if (label.AttributeRef.Attribute === 'Policy.Policy.StartDate') label.AttributeRef.Attribute = 'Policy.Policy.Customer';
+    });
+    const policy = result.objects[0]!;
+    assert.deepEqual(
+      policy.objects.map((o) => o.field),
+      ['Customer', 'Coverage'],
+    );
+    assert.ok(policy.attributes.some((a) => a.field === 'Customer_text' && a.attribute === 'Policy.Policy.Customer'));
+    assert.match(JSON.stringify(result.variants[0]!.blocks), /"expression":"Policy.Customer_text"/);
+  });
+
+  it('writes any text into an expression', () => {
+    const texts = structuredClone(app);
+    for (const item of members(texts.systemTexts.get('mxui.common.true')!.Items)) item.Text = 'Say "yes" \\ now';
+    const result = changed(
+      'PolicySchedule',
+      (node) => {
+        Object.assign(printing(node, 'Policy.Policy.StartDate').FormattingInfo, { DateFormat: 'Custom', CustomDateFormat: `d "of" MMMM` });
+      },
+      texts,
+    );
+    const expressions = blocks(result.variants[0]!.blocks, 'expression').map((block) => (block as any).attrs.expression as string);
+    assert.ok(expressions.includes('$formatDate(Policy.StartDate, "d \\"of\\" MMMM")'), expressions.join('\n'));
+    assert.ok(
+      expressions.some((text) => text.includes('? "Say \\"yes\\" \\\\ now" :')),
+      expressions.join('\n'),
+    );
+  });
+
+  it('keeps two images apart whose names look alike', async () => {
+    const logos = { ...app, images: new Map(app.images) };
+    const other = Buffer.from('<svg viewBox="0 0 30 10"><path/></svg>');
+    logos.images.set('Policy.Images.Lo_go', other).set('Policy.Images.LoGo', Buffer.from(other));
+    const result = changed(
+      'PolicySchedule',
+      (node) => {
+        const [cell] = all(node, 'TableCell').filter((each) => !each.Widget);
+        cell!.Widget = { ...all(node, 'StaticImageViewer')[0], ImageId: 'Policy.Images.Lo_go', Width: 30 };
+        all(node, 'StaticImageViewer')[0]!.ImageId = 'Policy.Images.LoGo';
+      },
+      logos,
+    );
+    const keys = blocks(result.variants[0]!.blocks, 'image').map((image) => image.props!.imageKey);
+    assert.deepEqual(keys.sort(), ['policy-images-lo-go', 'policy-images-lo-go-2']);
+    assert.deepEqual([...result.images.keys()].sort(), keys);
+  });
+
+  it('converts for a language with a script in its code', () => {
+    const serbian = { ...app, languages: ['en_US', 'sr_Latn_RS'] };
+    assert.deepEqual(
+      convertDocument(serbian, document('PolicySchedule')).variants.map((variant) => variant.language),
+      ['en_US', 'sr_Latn_RS'],
+    );
+  });
+
+  it('reports a problem that only one language has', () => {
+    const result = changed('RenewalLetter', (node) => {
+      const caption = all(node, 'StaticLabel').find((label) => JSON.stringify(label.Caption).includes('automatisch'))!.Caption;
+      members(caption.Items).find((item) => item.LanguageCode === 'nl_NL')!.Text = 'Voor [%CurrentUser%]';
+    });
+    assert.deepEqual(
+      result.issues.filter((issue) => issue.kind === 'unknownToken').map((issue) => issue.subject),
+      ['[%CurrentUser%], in nl_NL'],
+    );
+  });
+
+  it('reports one entity that is used as a list and as one object, in either order', () => {
+    for (const listFirst of [true, false]) {
+      const result = changed('CustomerOverview', (node) => {
+        const view = element(node, 'DataView')!;
+        view.EntityRef.Entity = 'Policy.Policy';
+        if (listFirst) node.Toplevels = [node.Toplevels[0], ...node.Toplevels.slice(1).reverse()];
+      });
+      assert.ok(
+        result.issues.some((issue) => issue.kind === 'mixedCardinality'),
+        `list first: ${listFirst}`,
+      );
+    }
   });
 
   it('reports what it cannot convert', () => {

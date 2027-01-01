@@ -80,8 +80,17 @@ final class RichText {
 
     private void list(Element list) {
         endLine();
+        boolean numbered = list.normalName().equals("ol");
+        int first = number(list, "start", 1);
         List<Object> items = new ArrayList<>();
         for (Element item : list.children()) {
+            int next = first + items.size();
+            int own = number(item, "value", next);
+            if (numbered && own != next) { // Epistola counts on within a list, so this starts another.
+                endList(items, true, first);
+                items = new ArrayList<>();
+                first = own;
+            }
             List<Object> content = blocksOf(item);
             if (content.isEmpty()
                     || !((Map<?, ?>) content.getFirst()).get("type").equals("paragraph")) {
@@ -89,9 +98,23 @@ final class RichText {
             }
             items.add(node("list_item", "content", content));
         }
-        if (!items.isEmpty()) {
-            blocks.add(node(list.normalName().equals("ol") ? "ordered_list" : "bullet_list", "content", items));
+        endList(items, numbered, first);
+    }
+
+    private void endList(List<Object> items, boolean numbered, int first) {
+        if (items.isEmpty()) {
+            return;
         }
+        Map<String, Object> list = node(numbered ? "ordered_list" : "bullet_list", "content", items);
+        if (numbered && first != 1) {
+            list.put("attrs", Map.of("order", first));
+        }
+        blocks.add(list);
+    }
+
+    private static int number(Element element, String attribute, int otherwise) {
+        String value = element.attr(attribute).strip();
+        return value.matches("-?\\d{1,6}") ? Integer.parseInt(value) : otherwise;
     }
 
     /** Collapses white space the way a browser does. */

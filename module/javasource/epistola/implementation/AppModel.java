@@ -102,12 +102,24 @@ final class AppModel {
                 }
             }
             for (IMetaAssociation to : entity.getMetaAssociationsChild()) {
-                if (isOfTheApp(to.getParent())) {
+                if (isOfTheApp(to.getParent()) && !isWithinOneFamily(to)) {
                     boolean one = to.getType() == AssociationType.REFERENCE && to.getOwner() == AssociationOwner.BOTH;
                     result.add(new Association(to.getName(), new Entity(to.getParent()), !one));
                 }
             }
             return result;
+        }
+
+        /**
+         * Such as an employee and the manager. Both sides have it then, and Mendix follows it from parent to child only, so
+         * it must not be offered from the other side: that would print the manager as somebody who works for the employee.
+         */
+        private static boolean isWithinOneFamily(IMetaAssociation association) {
+            IMetaObject parent = association.getParent();
+            IMetaObject child = association.getChild();
+            return parent.getName().equals(child.getName())
+                    || parent.isSubClassOf(child.getName())
+                    || child.isSubClassOf(parent.getName());
         }
     }
 }

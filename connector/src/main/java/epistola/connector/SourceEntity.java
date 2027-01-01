@@ -25,6 +25,9 @@ public interface SourceEntity {
     /** With those of its generalizations; without what may never be in a document, such as passwords. */
     List<Attribute> attributes();
 
-    /** The associations that lead to or from this entity. */
+    /**
+     * The associations that lead to or from this entity, each once. One between objects of this entity itself, such as an
+     * employee and the manager, goes the way of {@link SourceObject#associated}.
+     */
     List<Association> associations();
 }

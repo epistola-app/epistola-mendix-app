@@ -2,14 +2,17 @@ package epistola.connector;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** An object of the fictional insurance app, in memory. */
 final class FakeObject implements SourceObject {
 
     private final String entity;
     private final Map<String, Object> attributes = new HashMap<>();
+    private final Set<String> sameForEverybody = new HashSet<>();
     private final Map<String, List<FakeObject>> associations = new HashMap<>();
 
     FakeObject(String entity) {
@@ -19,6 +22,12 @@ final class FakeObject implements SourceObject {
     FakeObject set(String attribute, Object value) {
         attributes.put(entity + "." + attribute, value);
         return this;
+    }
+
+    /** A date that is not localized. */
+    FakeObject setForEverybody(String attribute, Object value) {
+        sameForEverybody.add(entity + "." + attribute);
+        return set(attribute, value);
     }
 
     FakeObject link(String association, FakeObject other) {
@@ -34,6 +43,11 @@ final class FakeObject implements SourceObject {
     @Override
     public Object attribute(String qualifiedName) {
         return attributes.get(qualifiedName);
+    }
+
+    @Override
+    public boolean isLocalized(String qualifiedName) {
+        return !sameForEverybody.contains(qualifiedName);
     }
 
     @Override
@@ -58,7 +72,10 @@ final class FakeObject implements SourceObject {
                 .set("TotalPremium", new java.math.BigDecimal("1810.50"))
                 .set("Frequency", "Yearly")
                 .set("AutoRenew", true)
-                .set("Remarks", "<p>Thank you, <b>Sanne</b> &amp; co.</p><ul><li>Caf&eacute; cover</li></ul>")
+                .set(
+                        "Remarks",
+                        "<p>Thank you, <b>Sanne</b> &amp; co.</p><ul><li>Caf&eacute; cover</li></ul>"
+                                + "<ol start='5'><li>Notice</li><li>Refund</li><li value='9'>Complaints</li></ol>")
                 .link("Policy.Policy_Customer", customer)
                 .link("Policy.Coverage_Policy", coverage("Storm", "2500", "310.25", 2))
                 .link("Policy.Coverage_Policy", coverage("Fire", "125000", "1500.25", 1));

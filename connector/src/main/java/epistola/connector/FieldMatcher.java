@@ -4,6 +4,7 @@ import epistola.connector.DataContract.Field;
 import epistola.connector.DataContract.Type;
 import epistola.connector.SourceEntity.Kind;
 import epistola.connector.SourceFields.Source;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -61,40 +62,41 @@ public final class FieldMatcher {
     }
 
     private void find(Field field) {
-        List<String> names = List.of(field.path().split("/"));
+        List<String> names = DataContract.names(field.path());
         String list = listOf(field.path());
         Source within = list == null ? null : matches.get(list);
         if (list != null && within == null) {
             return; // Nothing fills the list, so there are no items to fill.
         }
-        names = names.subList(names.lastIndexOf(DataContract.EACH) + 1, names.size());
+        names = names.subList(names.lastIndexOf(DataContract.EACH) + 1, names.size()).stream()
+                .map(DataContract::decoded)
+                .toList();
         List<Source> candidates = choices(field.type(), sources, within);
         int skip = within == null ? 0 : within.names().size();
 
         String whole = key(names, field.type());
-        Source match =
-                only(candidates, source -> key(rest(source, skip), field.type()).equals(whole));
-        if (match == null && within == null) { // policy/policyNumber, for a letter about a policy
-            match = only(candidates, source -> (subject + key(source.names(), field.type())).equals(whole));
+        List<Predicate<Source>> tests = new ArrayList<>();
+        tests.add(source -> key(rest(source, skip), field.type()).equals(whole));
+        if (within == null) { // policy/policyNumber, for a letter about a policy
+            tests.add(source -> (subject + key(source.names(), field.type())).equals(whole));
         }
-        if (match == null && names.size() == 1) { // city, when only the customer has one
-            match = only(
-                    candidates,
-                    source ->
-                            key(List.of(source.names().getLast()), field.type()).equals(whole));
+        if (names.size() == 1) { // city, when only the customer has one
+            tests.add(source ->
+                    key(List.of(source.names().getLast()), field.type()).equals(whole));
         }
-        if (match != null) {
-            matches.put(field.path(), match);
+        for (Predicate<Source> test : tests) {
+            List<Source> found = candidates.stream().filter(test).toList();
+            if (found.size() == 1) {
+                matches.put(field.path(), found.getFirst());
+            }
+            if (!found.isEmpty()) {
+                return; // With more than one, a weaker test would only hide that we do not know.
+            }
         }
     }
 
     private static List<String> rest(Source source, int skip) {
         return source.names().subList(skip, source.names().size());
-    }
-
-    private static Source only(List<Source> candidates, Predicate<Source> test) {
-        List<Source> found = candidates.stream().filter(test).toList();
-        return found.size() == 1 ? found.getFirst() : null;
     }
 
     private static String key(List<String> names, Type type) {
@@ -115,7 +117,7 @@ public final class FieldMatcher {
     }
 
     /** Whether a field of a template can show this; a source without a kind is a list. */
-    private static boolean fits(Type field, Kind source) {
+    public static boolean fits(Type field, Kind source) {
         return switch (field) {
             case TEXT -> source == Kind.TEXT || source == Kind.ENUMERATION || source == Kind.INTEGER;
             case INTEGER -> source == Kind.INTEGER;

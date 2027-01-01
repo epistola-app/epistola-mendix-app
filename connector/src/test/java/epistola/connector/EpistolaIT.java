@@ -5,9 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import epistola.connector.EpistolaDocuments.Catalog;
+import epistola.connector.EpistolaDocuments.Pdf;
 import java.io.IOException;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -38,13 +38,19 @@ class EpistolaIT {
         DocumentMapping mapping = DataAssemblerTest.mapping(document);
         Map<String, Object> data =
                 new DataAssembler(mapping, List.of(FakeObject.policy()), language, ZoneId.of("Asia/Tokyo")).assemble();
-        byte[] pdf = epistola(env("EPISTOLA_API_KEY")).generate(CATALOG, mapping, language, data);
+        EpistolaDocuments epistola = epistola(env("EPISTOLA_API_KEY"));
+        Pdf pdf = epistola.generate(CATALOG, mapping, language, data);
         Path file = Files.createDirectories(Path.of("build", "documents")).resolve(document + "-" + language + ".pdf");
-        Files.write(file, pdf);
-        Process process = new ProcessBuilder("pdftotext", "-layout", file.toString(), "-").start();
-        String text = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        assertTrue(process.waitFor(10, TimeUnit.SECONDS) && process.exitValue() == 0);
-        return text.replaceAll("\\s+", " ");
+        Files.write(file, pdf.content());
+        epistola.forget(pdf);
+        Path text = file.resolveSibling(file.getFileName() + ".txt");
+        Process process = new ProcessBuilder("pdftotext", "-layout", file.toString(), text.toString()).start();
+        try {
+            assertTrue(process.waitFor(10, TimeUnit.SECONDS) && process.exitValue() == 0);
+        } finally {
+            process.destroyForcibly();
+        }
+        return Files.readString(text).replaceAll("\\s+", " ");
     }
 
     @Test
@@ -69,6 +75,7 @@ class EpistolaIT {
     void printsFormattedText() throws Exception {
         String text = print("RenewalLetter", "en_US");
         assertTrue(text.contains("Thank you, Sanne & co.") && text.contains("Café cover"), text);
+        assertTrue(text.contains("5. Notice") && text.contains("6. Refund") && text.contains("9. Complaints"), text);
     }
 
     @Test

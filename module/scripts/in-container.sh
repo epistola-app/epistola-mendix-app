@@ -42,6 +42,7 @@ module() {
   new_app Module
   cp -R /module/javasource/. javasource/
   cp -R /module/javascriptsource/. javascriptsource/
+  cp -R /module/themesource/. themesource/
   cp -R /connector javasource/epistola/
   change module /module/module.scm /module/letters.scm
   for source in javasource javascriptsource; do
@@ -61,6 +62,11 @@ add_licences() {
   cp /LICENSE license.txt
   cp /NOTICE notice.txt
   unzip -qj "$PACKAGE" 'vendorlib/*' -d libraries
+  (cd libraries && sha256sum * | sort -k 2) >libraries.sha256
+  sort -k 2 /build/libraries.sha256 | diff - libraries.sha256 || {
+    echo "Mendix downloaded other libraries (>) than those that the connector was tested with (<)." >&2
+    exit 1
+  }
   for library in libraries/*.jar; do
     texts=$(unzip -Z1 "$library" | grep -iE '^META-INF/(.*/)?[^/]*(licen[cs]e|notice)[^/]*$') || {
       echo "$library holds no licence; find out which one it has." >&2
@@ -103,7 +109,7 @@ run_app() { # serves the test app with the converted documents
 
 case "${1:-module}" in
   module) module ;;
-  test-app) module; test_app ;;
+  test-app) test_app ;;
   run-app) run_app ;;
   new-mappings) cp -R /build/converted/resources/. /work/Insurer/deployment/model/resources/ ;;
   *) echo "Unknown task $1" >&2; exit 2 ;;

@@ -21,7 +21,7 @@
    10 needs Studio Pro 10 on Windows.
 2. **Newer versions.** The package imports into 11.18 without model errors. It was compiled and run in 11.12 only.
 3. **Associations between objects of one entity**, such as an employee and the manager. The connector goes from parent to
-   child; whether the old templates did the same was not checked.
+   child, as Mendix itself does; for letters that is tested. Whether the old templates did the same was not checked.
 4. **Letters on more than one server.** Two servers may fetch the same PDF at once. By design that gives one document; it was tried
    on one server only.
 5. **Mendix Cloud**, and an Epistola server behind a certificate that is not public.

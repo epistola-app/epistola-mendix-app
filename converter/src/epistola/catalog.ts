@@ -1,6 +1,6 @@
 import { hex } from './bytes.ts';
 import { sampleData } from './sample.ts';
-import { toKey, type Block, type TemplateDocument } from './template.ts';
+import { distinct, toKey, type Block, type TemplateDocument } from './template.ts';
 import { zip } from './zip.ts';
 
 export interface CatalogOptions {
@@ -19,11 +19,16 @@ export interface Catalog<Document> {
 }
 
 const WIRE_VERSION = 7;
-/** A version for a new release, such as 2027.115.930. Epistola keeps a release as it is, so each needs its own. */
+/** A version for a new release, such as 2027.115.93005. Epistola keeps a release as it is, so each needs its own. */
 export const releaseVersion = (now = new Date()): string =>
-  [now.getUTCFullYear(), (now.getUTCMonth() + 1) * 100 + now.getUTCDate(), now.getUTCHours() * 100 + now.getUTCMinutes()].join('.');
+  [now.getUTCFullYear(), (now.getUTCMonth() + 1) * 100 + now.getUTCDate(), (now.getUTCHours() * 100 + now.getUTCMinutes()) * 100 + now.getUTCSeconds()].join(
+    '.',
+  );
 
-export const variantKey = (language: string): string => language.toLowerCase().replace('_', '-');
+/** The code of a language as the web writes it: sr-Latn-RS for sr_Latn_RS. */
+export const languageTag = (language: string): string => language.replaceAll('_', '-');
+
+export const variantKey = (language: string): string => languageTag(language).toLowerCase();
 
 /** Turns the block tree into the flat nodes and slots of the catalog format. */
 export function templateModel(blocks: Block[], theme: string) {
@@ -44,20 +49,10 @@ export function templateModel(blocks: Block[], theme: string) {
   return { modelVersion: 1, root, themeRef: { type: 'override', themeId: theme }, nodes, slots };
 }
 
-/** Gives documents with the same key a number. */
-function withOwnKeys<Document extends TemplateDocument>(documents: Document[]): Document[] {
-  const taken = new Set<string>();
-  return documents.map((document) => {
-    let key = document.key;
-    for (let n = 2; taken.has(key); n++) key = `${document.key}-${n}`;
-    taken.add(key);
-    return { ...document, key };
-  });
-}
-
 /** Writes documents as one catalog that Epistola can import. */
 export async function buildCatalog<Document extends TemplateDocument>(converted: Document[], options: CatalogOptions): Promise<Catalog<Document>> {
-  const documents = withOwnKeys(converted);
+  const keys = distinct(converted.map((document) => document.key));
+  const documents = converted.map((document, i) => ({ ...document, key: keys[i]! }));
   const resources: Record<string, unknown>[] = [];
   const files: Record<string, string | Uint8Array> = {};
   const themes = new Map<string, string>();
@@ -96,7 +91,7 @@ export async function buildCatalog<Document extends TemplateDocument>(converted:
         slug: variantKey(language),
         title: language,
         isDefault: i === 0,
-        attributes: { 'system.locale': language.replace('_', '-') },
+        attributes: { 'system.locale': languageTag(language) },
         templateModel: templateModel(blocks, theme),
       })),
     });
