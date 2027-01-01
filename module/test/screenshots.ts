@@ -16,8 +16,9 @@ const PROOF = 'Proof of insurance';
 mkdirSync(OUT, { recursive: true });
 
 // The small browser for tests cannot show a PDF, and Epistola's form has one next to it. Sharp pictures are a setting of the
-// whole browser here: with deviceScaleFactor, the PDF would only get half of its place. Of the height, 87 is for the browser.
-const launch = { channel: 'chromium', args: ['--force-device-scale-factor=2', '--window-size=1440,987'] };
+// whole browser here: with deviceScaleFactor, the PDF would only get half of its place. Of the height, 87 is for the browser. What
+// is left is 16:9, the shape that the Marketplace asks for.
+const launch = { channel: 'chromium', args: ['--force-device-scale-factor=2', '--window-size=1440,897'] };
 const look = { viewport: null, locale: 'en-GB' };
 
 async function picture(page: Page, name: string): Promise<void> {

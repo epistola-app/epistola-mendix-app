@@ -27,6 +27,10 @@ To convert the Document Templates that an app has already, see [`module.md`](mod
 
 `module/test-app/letters.scm` is a complete example, which `mise run test-app` starts.
 
+The pages of the module have the standard layout of Atlas. To give `Letter_Overview` and `Letter_Edit` the layout of your app, first
+turn off *Imported module* in the settings of the module: newer versions of Studio Pro show it read-only. Do that again after an
+update of the module.
+
 On the Epistola server, 2.2.2 or newer:
 
 - turn on the feature *interactive generation* for the tenant. Epistola calls it alpha, so it may still change;

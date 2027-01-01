@@ -48,7 +48,7 @@
 
 (transform! (unit 'ModuleSettings 'Epistola)
  (lambda (settings)
-  (with settings 'jarDependencies
+  (with (with settings 'version "0.1.0") 'jarDependencies
    '((JarDependency (groupId "app.epistola.contract") (artifactId "client-java") (version "2.2.0-rc.4"))
      (JarDependency (groupId "com.fasterxml.jackson.core") (artifactId "jackson-databind") (version "2.23.1"))
      (JarDependency (groupId "org.jsoup") (artifactId "jsoup") (version "1.24.1"))))))

@@ -1,6 +1,6 @@
 # What test-app.sh starts: the test app, and an Epistola of its own. All on your own computer, with fictional data. Nothing is
 # kept: stopping it removes the data.
-name: epistola-mendix-test
+name: epistola-mendix-test # Or TEST_APP_NAME, see test-app.sh.
 services:
   postgres:
     image: docker.io/library/postgres:18.7
@@ -34,7 +34,7 @@ services:
     ports: ["127.0.0.1:${EPISTOLA_PORT:-4181}:4000"]
   # Runs what build.sh made. The constants of the module come from the environment, as they do in Mendix Cloud.
   app:
-    image: localhost/epistola-mendix-toolbox:latest
+    image: localhost/epistola-mendix-toolbox:${TEST_APP_MENDIX:-latest}
     pull_policy: never
     command: ["sh", "/module/scripts/in-container.sh", "run-app"]
     environment:

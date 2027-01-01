@@ -6,7 +6,7 @@ import type * as playwright from 'playwright';
 export const { chromium } = createRequire(new URL('../../converter/package.json', import.meta.url))('playwright') as typeof playwright;
 
 export type Page = playwright.Page;
-export const APP = process.env.TEST_APP_URL ?? 'http://127.0.0.1:4180';
+export const APP = process.env.TEST_APP_URL ?? `http://127.0.0.1:${process.env.TEST_APP_PORT ?? 4180}`;
 export const ADMINISTRATOR = ['demo_administrator', 'Local-dev-admin-1'] as const;
 export const EMPLOYEE = ['demo_employee', 'Local-dev-user-1'] as const;
 
@@ -52,6 +52,14 @@ export async function signOut(page: Page): Promise<void> {
 export async function speak(page: Page, language: 'English' | 'Nederlands'): Promise<void> {
   const selector = page.locator('.mx-name-languageSelector1').last();
   if ((await selector.innerText()).includes(language)) return;
+  if (process.env.TEST_APP_MENDIX) {
+    // New apps of 11.18 are in strict mode, where this widget of Mendix itself cannot save the choice.
+    const name = await page.evaluate('mx.session.sessionData.user.attributes.Name.value');
+    await fetch(`${APP}/test/speak?${new URLSearchParams({ user: String(name), language: language === 'English' ? 'en_US' : 'nl_NL' })}`);
+    await page.reload();
+    await selector.getByText(language).waitFor();
+    return;
+  }
   await selector.click();
   // Mendix loads the page again for that. A button pressed before then does nothing.
   await Promise.all([page.waitForEvent('load'), page.getByText(language).last().click()]);
