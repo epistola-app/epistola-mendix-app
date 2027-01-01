@@ -1,0 +1,49 @@
+// The house style of the fictional insurer, in the variables of Atlas. Anything else is in _insurer.scss.
+
+:root {
+  --brand-primary: #0f766e;
+  --brand-success: #1b7f4b;
+  --brand-warning: #b45f06;
+  --brand-danger: #b3322b;
+  --brand-default: #e6ecea;
+  --gray: #b3bfbc;
+
+  --font-family-base: 'Figtree', 'Segoe UI', sans-serif;
+  --font-size-default: 15px;
+  --font-size-small: 13px;
+  --font-size-h1: 30px;
+  --font-size-h2: 24px;
+  --font-size-h3: 18px;
+  --font-size-h4: 16px;
+  --font-color-default: #24403c;
+  --font-color-header: #10312e;
+  --font-color-detail: #55706c;
+
+  --bg-color: #f3f6f5;
+  --bg-color-secondary: #fff;
+  --border-color-default: #d9e2df;
+  --border-radius-default: 8px;
+  --form-input-border-radius: 6px;
+  --form-input-border-color: #b9c8c4;
+  --btn-border-radius: 6px;
+  --btn-primary-bg: #0f766e;
+  --btn-primary-border-color: #0f766e;
+  --btn-primary-bg-hover: #0b5f58;
+  --btn-default-border-color: #b9c8c4;
+  --link-color: #0f766e;
+
+  --topbar-bg: #fff;
+  --topbar-minimalheight: 64px;
+  --navtopbar-bg: #fff;
+  --navtopbar-color: #24403c;
+  --navtopbar-color-hover: #0f766e;
+  --navtopbar-color-active: #0f766e;
+  --navtopbar-bg-hover: transparent;
+  --navtopbar-bg-active: transparent;
+  --navtopbar-font-size: 15px;
+  --sidebar-bg: #10312e;
+
+  --brand-logo-height: 34px;
+  --modal-header-color: #10312e;
+  --grid-bg-hover: #f3f6f5;
+}

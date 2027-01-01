@@ -15,12 +15,14 @@ import epistola.connector.LetterData.Link;
 import epistola.connector.Names;
 import epistola.connector.SourceEntity.Kind;
 import epistola.connector.SourceFields.Source;
+import epistola.proxies.constants.Constants;
 import epistola.proxies.Letter;
 import epistola.proxies.LetterField;
 import epistola.proxies.Subject;
 import epistola.proxies.TemplateOption;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -41,7 +43,7 @@ public final class Letters {
         this.context = context;
     }
 
-    /** What an administrator can choose from. */
+    /** What an administrator can choose from: first those of the organization itself. */
     public List<TemplateOption> templates() {
         List<TemplateOption> result = new ArrayList<>();
         for (Template template : Connection.epistola().templates()) {
@@ -54,6 +56,8 @@ public final class Letters {
             option.setDescription(template.description());
             result.add(option);
         }
+        result.sort(Comparator.comparing((TemplateOption option) -> !Constants.getNamespace().equals(option.getNamespace()))
+                .thenComparing(TemplateOption::getName, String.CASE_INSENSITIVE_ORDER));
         return result;
     }
 
@@ -92,7 +96,7 @@ public final class Letters {
             refreshSources(subject);
         }
         for (Letter letter : Letter.load(context, "")) { // So that the overview says which ones lost their data.
-            letter.setSummary(summary(letter, fieldsOf(letter)));
+            summarize(letter, fieldsOf(letter));
             letter.commit();
         }
     }
@@ -210,7 +214,7 @@ public final class Letters {
         Set<String> needed = DataContract.needed(wanted, filled);
         fields.forEach(field -> field.setRequired(needed.contains(field.getPath())));
         Core.commit(context, fields.stream().map(LetterField::getMendixObject).toList());
-        letter.setSummary(summary(letter, fields));
+        summarize(letter, fields);
     }
 
     private void link(Letter letter, List<Field> wanted, List<LetterField> fields) throws CoreException {
@@ -268,16 +272,13 @@ public final class Letters {
         return source.getAvailable() && FieldMatcher.fits(type(field), kind);
     }
 
-    /** What an administrator should know at a glance. */
-    private String summary(Letter letter, List<LetterField> fields) throws CoreException {
-        if (letter.getLetter_Subject() == null) {
-            return "Choose what this letter is about.";
-        }
+    /** What an administrator should know at a glance. The page makes sentences of it, in the language of the user. */
+    private void summarize(Letter letter, List<LetterField> fields) throws CoreException {
         List<String> gone = new ArrayList<>();
         List<String> needed = new ArrayList<>();
         List<String> optional = new ArrayList<>();
         List<String> empty = new ArrayList<>();
-        for (LetterField field : fields) {
+        for (LetterField field : letter.getLetter_Subject() == null ? List.<LetterField>of() : fields) {
             epistola.proxies.Source source = field.getLetterField_Source();
             String list = FieldMatcher.listOf(field.getPath());
             if (source != null && !isUsable(field, source)) {
@@ -289,15 +290,13 @@ public final class Letters {
                 empty.add(field.getPath());
             }
         }
-        String result = needed.isEmpty()
-                ? "The app fills in all that is required."
-                : "The employee fills in: " + String.join(", ", needed) + ".";
-        if (!optional.isEmpty()) {
-            result += " Optional: " + String.join(", ", optional) + ".";
-        }
-        return gone.isEmpty()
-                ? result
-                : "Check this letter: the app no longer has the data for " + String.join(", ", gone) + ". " + result;
+        letter.setGone(inWords(gone));
+        letter.setNeeded(inWords(needed));
+        letter.setOptional(inWords(optional));
+    }
+
+    private static String inWords(List<String> fields) {
+        return fields.isEmpty() ? null : String.join(", ", fields);
     }
 
     /** What can fill a field. */

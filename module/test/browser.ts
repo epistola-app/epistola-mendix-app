@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import type * as playwright from 'playwright';
 
 // The converter has the browser already, for its own tests.
-const { chromium } = createRequire(new URL('../../converter/package.json', import.meta.url))('playwright') as typeof playwright;
+export const { chromium } = createRequire(new URL('../../converter/package.json', import.meta.url))('playwright') as typeof playwright;
 
 export type Page = playwright.Page;
 export const APP = process.env.TEST_APP_URL ?? 'http://127.0.0.1:4180';
@@ -11,19 +11,24 @@ export const ADMINISTRATOR = ['demo_administrator', 'Local-dev-admin-1'] as cons
 export const EMPLOYEE = ['demo_employee', 'Local-dev-user-1'] as const;
 
 /** A page in a browser of its own, until signOut. */
-export async function signIn([name, password]: readonly [string, string]): Promise<Page> {
-  const browser = await chromium.launch();
-  const page = await browser.newPage();
+export async function signIn(
+  [name, password]: readonly [string, string],
+  launch: playwright.LaunchOptions = {},
+  options: playwright.BrowserContextOptions = {},
+): Promise<Page> {
+  const browser = await chromium.launch(launch);
+  const page = await browser.newPage(options);
   page.setDefaultTimeout(15_000); // Epistola begins within five seconds.
   try {
     await page.goto(APP);
-    await page.getByPlaceholder('User name').fill(name);
-    await page.getByPlaceholder('Password').fill(password);
+    await page.getByLabel('User name').fill(name);
+    await page.getByLabel('Password').fill(password);
     await page.getByRole('button', { name: 'Sign in' }).click();
     await page.getByRole('heading', { name: 'Policies' }).waitFor();
     return page;
   } catch (error) {
     const seen = await page.locator('body').innerText();
+    await page.evaluate('window.mx?.session?.logout()').catch(() => {}); // It may have been too late only for us.
     await browser.close(); // An open browser would keep the tests running.
     throw new Error(`${name} could not sign in. Too many people in the app? The page says: ${seen}`, { cause: error });
   }
@@ -44,7 +49,7 @@ export async function signOut(page: Page): Promise<void> {
 }
 
 /** Mendix remembers the language of a user, and Epistola's form follows it. */
-export async function speak(page: Page, language: 'English, United States' | 'Dutch, Netherlands'): Promise<void> {
+export async function speak(page: Page, language: 'English' | 'Nederlands'): Promise<void> {
   const selector = page.locator('.mx-name-languageSelector1').last();
   if ((await selector.innerText()).includes(language)) return;
   await selector.click();

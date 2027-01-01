@@ -10,7 +10,14 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "Epistola Nederland B.V."
 SPDX-License-Identifier = "Apache-2.0"
 
-# Except the Gradle wrapper, which has the same licence.
+# Except the font of the test app, which is not in the module.
+[[annotations]]
+path = "module/test-app/theme/web/fonts/figtree.woff2"
+precedence = "override"
+SPDX-FileCopyrightText = "2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)"
+SPDX-License-Identifier = "OFL-1.1"
+
+# And the Gradle wrapper, which has the same licence as we.
 [[annotations]]
 path = ["connector/gradlew", "connector/gradlew.bat", "connector/gradle/wrapper/**"]
 precedence = "override"

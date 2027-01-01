@@ -21,9 +21,22 @@ const ENGLISH = 'en_US,Europe/London';
 const GERMAN = 'de_DE,Europe/Berlin';
 const TOKYO = 'en_US,Asia/Tokyo'; // where it is the next day already
 
+/** While a microflow waits for Epistola, it holds a connection to the database of the app. There are only so many. */
+const AT_ONCE = 12;
+let running = 0;
+const waiting: (() => void)[] = [];
+
 async function run(microflow: string, { user, language }: Run = { user: DUTCH }): Promise<Response> {
   const query = new URLSearchParams({ ...(user ? { user } : {}), ...(language ? { language } : {}) });
-  return fetch(`${APP}/test/${microflow}?${query}`, { signal: AbortSignal.timeout(60_000) });
+  if (running === AT_ONCE) await new Promise<void>((resolve) => waiting.push(resolve));
+  else running++;
+  try {
+    return await fetch(`${APP}/test/${microflow}?${query}`, { signal: AbortSignal.timeout(60_000) });
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else running--;
+  }
 }
 
 async function print(microflow: string, options?: Run): Promise<string> {
@@ -138,8 +151,8 @@ describe('the module', { concurrency: true }, () => {
   describe('the letters', { concurrency: true }, () => {
     it('makes a letter in a process, with the date that the user sees', async () => {
       const text = await print('Letter_Welcome', { user: ENGLISH });
-      inOrder(text, 'Welcome', 'Dear Sanne de Vries', 'Your policy 2027-0042 starts on 04-01-2027.');
-      inOrder(await print('Letter_Welcome', { user: TOKYO }), 'starts on 05-01-2027.');
+      inOrder(text, 'Welcome', 'Dear Sanne de Vries', 'Your policy 2027-0042 starts on 4 January 2027.');
+      inOrder(await print('Letter_Welcome', { user: TOKYO }), 'starts on 5 January 2027.');
     });
 
     it('makes a letter without a user', async () => {

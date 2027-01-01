@@ -3,12 +3,18 @@
 
 (define (qualified name) (string->symbol (string-append "Epistola." (symbol->string name))))
 (define (document! name text) (set-documentation! (qualified name) text))
+(define (stack! page) ; Columns below each other on a phone and a tablet. Without this, they only get narrower.
+  (for-each
+    (lambda (column) (transform! column (lambda (data) (with (with data 'phoneWeight 12) 'tabletWeight 12))))
+    (select page (selector Page (descendant LayoutGridColumn)))))
 
 (add-domain!
  '(domain Epistola
    (entities
     (Letter (attributes (Name String 200) (Description String unlimited) (Key String 200) (Registry String 200) (Namespace String 200) (Catalog String 200)
-                        (Template String 200) (Offered Boolean (default "false")) (Summary String unlimited)))
+                        (Template String 200) (Offered Boolean (default "false"))
+                        ;; Fields by name, for the one who sets up the letter: without a source, or with one that the app no longer has.
+                        (Needed String unlimited) (Optional String unlimited) (Gone String unlimited)))
     (LetterField (attributes (Path String unlimited) (Label String unlimited) (FieldType String 20) (Required Boolean (default "false"))
                              (ByHand Boolean (default "false")) (Position Integer)))
     (Subject (attributes (Entity String 400) (Label String 200)))
@@ -124,6 +130,24 @@
             (with settings 'confirmationInfo
               `(Pages$ConfirmationInfo (question ,(words question)) (proceedButtonCaption ,(words proceed)) (cancelButtonCaption ,(words "Cancel"))))))))))
 
+;; What an administrator should know at a glance.
+(create-snippet! 'Epistola
+  '(snippet Epistola.Letter_Summary (parameter Letter Epistola.Letter)
+    (data-view summaryView (parameter-source Letter Epistola.Letter)
+      (container summary
+        (dynamic-text summaryGone "Check this letter: the app no longer has the data for {1}." Epistola.Letter.Gone (class "text-danger"))
+        (dynamic-text summarySubject "Choose what this letter is about.")
+        (dynamic-text summaryComplete "The app fills in all that is required.")
+        (dynamic-text summaryNeeded "The employee fills in: {1}." Epistola.Letter.Needed)
+        (dynamic-text summaryOptional "Optional: {1}." Epistola.Letter.Optional)
+        (class "epistola-quiet epistola-sentences")))))
+(for-each (lambda (entry) (set-widget! (widget 'Epistola.Letter_Summary (car entry)) (list 'visible (cadr entry))))
+  '((summaryGone "$currentObject/Gone != empty")
+    (summarySubject "$currentObject/Epistola.Letter_Subject = empty")
+    (summaryComplete "$currentObject/Epistola.Letter_Subject != empty and $currentObject/Needed = empty")
+    (summaryNeeded "$currentObject/Needed != empty")
+    (summaryOptional "$currentObject/Optional != empty")))
+
 ;; Every choice on this page is saved at once; only what has a Save button waits for it.
 (create-page! 'Epistola
   `(page Epistola.Letter_Edit (layout Atlas_Core.Atlas_TopBar) (parameter Letter Epistola.Letter) (title "Letter")
@@ -138,7 +162,7 @@
                  (dynamic-text letterOffered "Employees can choose it" (class "epistola-status is-good"))
                  (dynamic-text letterNotOffered "Not offered yet" (class "epistola-status"))
                  (class "epistola-title"))
-               (dynamic-text letterSummary "{1}" Epistola.Letter.Summary paragraph (class "epistola-quiet")))
+               (snippet-call letterSummary Epistola.Letter_Summary (Letter (page-parameter Letter))))
              (container letterActions
                (action-button offerLetter "Offer to employees" (microflow-action Epistola.ACT_Letter_Offer (Letter (page-parameter Letter))) primary)
                (action-button withdrawLetter "Stop offering" (microflow-action Epistola.ACT_Letter_Withdraw (Letter (page-parameter Letter))))
@@ -171,6 +195,7 @@
 (set-widget! (widget 'Epistola.Letter_Edit 'letterNotOffered) '(visible-when Epistola.Letter.Offered false))
 (set-widget! (widget 'Epistola.Letter_Edit 'offerLetter) '(visible-when Epistola.Letter.Offered false))
 (set-widget! (widget 'Epistola.Letter_Edit 'withdrawLetter) '(visible-when Epistola.Letter.Offered true))
+(stack! 'Epistola.Letter_Edit)
 (define source-choice (widget 'Epistola.Letter_Edit 'fieldSource))
 (set-widget! (widget 'Epistola.Letter_Edit 'letterFields) '(editable #t) '(pageSize 500))
 (set-widget! source-choice (list 'label "{1}" 'Epistola.LetterField.Label)
@@ -213,8 +238,10 @@
                (dynamic-text templateDescription "{1}" Epistola.TemplateOption.Description paragraph (class "epistola-quiet")))
              (action-button chooseTemplate "Choose" (microflow-action Epistola.ACT_Letter_Create (Template (list-row templates))))
              (class "epistola-row"))
-           (class "epistola-list"))))))
+           (class "epistola-list"))
+         '(dynamic-text noTemplates "Epistola has no templates that this app may use." paragraph (class "epistola-empty"))))))
 (set-widget! (widget 'Epistola.TemplateOption_Select 'templates) '(pageSize 500))
+(set-widget! (widget 'Epistola.TemplateOption_Select 'templateDescription) '(visible "$currentObject/Description != empty"))
 
 ;; The template may have a new version, with other fields.
 (flow! 'microflow 'ACT_Letter_Edit '(parameter Letter Epistola.Letter)
@@ -242,13 +269,14 @@
                  (dynamic-text overviewOffered "Employees can choose it" (class "epistola-status is-good"))
                  (dynamic-text overviewNotOffered "Not offered" (class "epistola-status"))
                  (class "epistola-title"))
-               (dynamic-text overviewSummary "{1}" Epistola.Letter.Summary paragraph (class "epistola-quiet")))
+               (snippet-call overviewSummary Epistola.Letter_Summary (Letter (list-row letters))))
              (container letterActions
                (action-button editLetter "Edit" (microflow-action Epistola.ACT_Letter_Edit (Letter (list-row letters))))
                (action-button deleteLetter "Delete" (microflow-action Epistola.ACT_Letter_Delete (Letter (list-row letters))))
                (class "epistola-actions"))
              (class "epistola-row"))
-           (class "epistola-list"))))))
+           (class "epistola-list"))
+         '(dynamic-text noLetters "No letters yet. Add the first one." paragraph (class "epistola-empty"))))))
 (set-widget! (widget 'Epistola.Letter_Overview 'letters) '(pageSize 500))
 (set-widget! (widget 'Epistola.Letter_Overview 'overviewOffered) '(visible-when Epistola.Letter.Offered true))
 (set-widget! (widget 'Epistola.Letter_Overview 'overviewNotOffered) '(visible-when Epistola.Letter.Offered false))
@@ -292,7 +320,8 @@
            (action-button chooseLetter "Choose"
              (nanoflow-action Epistola.ACT_Document_Start (Letter (list-row choices)) (Document (page-parameter Document))))
            (dynamic-text choiceDescription "{1}" Epistola.Letter.Description paragraph (class "epistola-quiet"))
-           (class "epistola-list epistola-choices"))))))
+           (class "epistola-list epistola-choices"))
+         '(dynamic-text noChoices "No letters to choose yet. An administrator of this app adds them." paragraph (class "epistola-empty"))))))
 (set-widget! (widget 'Epistola.Document_New 'choices) '(pageSize 500))
 (set-widget! (widget 'Epistola.Document_New 'chooseLetter) '(caption "{1}" Epistola.Letter.Name))
 (set-widget! (widget 'Epistola.Document_New 'choiceDescription) '(visible "$currentObject/Description != empty"))
