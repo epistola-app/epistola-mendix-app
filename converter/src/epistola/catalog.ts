@@ -9,6 +9,8 @@ export interface CatalogOptions {
   version: string;
   /** Where the documents come from, such as Mendix 10.24.0. */
   source: { name: string; version: string };
+  /** What people read about the catalog. By default, where its documents come from. */
+  description?: string;
 }
 
 export interface Catalog<Document> {
@@ -56,7 +58,7 @@ export async function buildCatalog<Document extends TemplateDocument>(converted:
   const resources: Record<string, unknown>[] = [];
   const files: Record<string, string | Uint8Array> = {};
   const themes = new Map<string, string>();
-  for (const { page, documentStyles, images, name, key, schema, variants } of documents) {
+  for (const { page, documentStyles, images, name, key, schema, variants, example } of documents) {
     const look = JSON.stringify([page, documentStyles]);
     let theme = themes.get(look);
     if (!theme) {
@@ -85,7 +87,7 @@ export async function buildCatalog<Document extends TemplateDocument>(converted:
       name: name.slice(0, 90),
       themeId: theme,
       dataModel: { $schema: 'https://json-schema.org/draft/2020-12/schema', ...schema },
-      dataExamples: [{ id: 'example', name: 'Fictional example', data: sampleData(schema) }],
+      dataExamples: [{ id: 'example', name: 'Fictional example', data: example ?? sampleData(schema) }],
       templateModel: templateModel(variants[0]!.blocks, theme),
       variants: variants.map(({ language, blocks }, i) => ({
         slug: variantKey(language),
@@ -100,7 +102,11 @@ export async function buildCatalog<Document extends TemplateDocument>(converted:
   const url = (r: Record<string, unknown>) => `resources/${r.type}/${r.slug}.json`;
   const manifest = {
     schemaVersion: WIRE_VERSION,
-    catalog: { slug: toKey(options.key), name: options.name, description: `Converted from ${options.source.name} ${options.source.version}` },
+    catalog: {
+      slug: toKey(options.key),
+      name: options.name,
+      description: options.description ?? `Converted from ${options.source.name} ${options.source.version}`,
+    },
     publisher: { name: options.name },
     release: { version: options.version },
     resources: resources.map((r) => ({ type: r.type, slug: r.slug, name: r.name, detailUrl: `./${url(r)}` })),

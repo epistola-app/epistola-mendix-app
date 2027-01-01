@@ -5,6 +5,7 @@ import { describe, it } from 'node:test';
 import { buildCatalog, languageTag, releaseVersion, variantKey } from '../src/epistola/catalog.ts';
 import { imageSize } from '../src/epistola/images.ts';
 import { IssueList } from '../src/epistola/issues.ts';
+import { sampleData } from '../src/epistola/sample.ts';
 import { distinct, expression, fieldPath, textBlock, toKey, type TemplateDocument } from '../src/epistola/template.ts';
 
 const folder = path.join(import.meta.dirname, '../src/epistola');
@@ -58,6 +59,18 @@ describe('the general part', () => {
     assert.match(content, /"system.locale":"nl-NL"/);
     assert.match(content, /"voornaam":"Sanne"/, 'a preview has fictional data');
     assert.equal(content.match(/"type":"theme","slug"/g)!.length, 2, 'letters that look the same share a theme: in the list and in its own file');
+  });
+
+  it('lets a reader say what people see in the editor', async () => {
+    const { file } = await buildCatalog([{ ...letters[0]!, example: { voornaam: 'Tess' } }], { ...options, description: 'Letters for customers' });
+    const content = new TextDecoder().decode(file);
+    assert.match(content, /"description":"Letters for customers"/);
+    assert.match(content, /"data":\{"voornaam":"Tess"\}/);
+  });
+
+  it('makes example data that fits the schema', () => {
+    const properties = { city: { type: 'string' }, start: { type: 'string', format: 'date' }, made: { type: 'string', format: 'date-time' } };
+    assert.deepEqual(sampleData({ type: 'object', properties }), { city: 'Utrecht', start: '2027-01-04', made: '2027-01-04T11:00:00Z' });
   });
 
   it('makes keys that Epistola accepts', () => {

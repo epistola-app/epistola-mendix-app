@@ -30,7 +30,9 @@ export function sampleData(schema: JsonSchema, name = '', index = 0): unknown {
     case 'number':
       return 1250.5 + index * 310;
   }
-  if (schema.format === 'date-time') return `2027-01-${String(4 + index * 7).padStart(2, '0')}T11:00:00Z`;
+  const day = `2027-01-${String(4 + index * 7).padStart(2, '0')}`;
+  if (schema.format === 'date') return day;
+  if (schema.format === 'date-time') return `${day}T11:00:00Z`;
   const captions = schema.description?.replace(/^.*?: /, '').split(', ');
   const values = captions ?? REALISTIC.find(([pattern]) => pattern.test(name))?.[1] ?? ['Example'];
   return values[index % values.length];
