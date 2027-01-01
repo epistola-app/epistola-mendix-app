@@ -1,6 +1,3 @@
-/** Rules do not solve everything. Who wants the rest done as well, can ask here. */
-export const SUPPORT_URL = 'https://epistola.app';
-
 /** `fix`: without a repair the document differs from the original, or is not made. `check`: someone should look at it. */
 export type Severity = 'fix' | 'check';
 

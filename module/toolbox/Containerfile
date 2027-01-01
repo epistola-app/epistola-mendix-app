@@ -19,4 +19,8 @@ ENV MENDIX_HOME=/opt/mendix-home
 RUN mendix toolchain download $MENDIX_VERSION
 # MxBuild for arm64 needs these libraries, but does not load them itself.
 ENV LD_PRELOAD=libuuid.so.1:libfreetype.so.6:libfontconfig.so.1
+ENV MENDIX_VERSION=$MENDIX_VERSION
+# New apps use Java 21 up to 11.12, and Java 25 in 11.18. Mendix looks for it under these names.
+COPY --from=docker.io/library/eclipse-temurin:25-jdk /opt/java/openjdk /opt/java/25
+ENV JAVA_HOME_25_X64=/opt/java/25 JAVA_HOME_25_ARM64=/opt/java/25
 WORKDIR /work

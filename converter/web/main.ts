@@ -1,4 +1,4 @@
-import { SUPPORT_URL, convertApp, incomplete, readApp, releaseVersion, zip, type Bundle, type MendixApp } from '../src/index.ts';
+import { SUPPORT_EMAIL, SUPPORT_URL, convertApp, incomplete, readApp, releaseVersion, zip, type Bundle, type MendixApp } from '../src/index.ts';
 
 const result = document.querySelector<HTMLElement>('#result')!;
 
@@ -44,8 +44,10 @@ function show(app: MendixApp, name: string, bundle: Bundle): void {
   add(result, 'p', `Mendix ${app.version}: ${documents.length} found, ${ready} converted without open points.`);
   add(result, 'button', 'Download the conversion').addEventListener('click', () => download(name, bundle));
   if (documents.some((document) => document.issues.length)) {
-    const link = add(add(result, 'p', 'Need help with the points below? ', 'note'), 'a', 'Epistola offers support');
-    Object.assign(link, { href: SUPPORT_URL, target: '_blank', rel: 'noopener noreferrer' });
+    const help = add(result, 'p', 'Need help with the points below? ', 'note');
+    Object.assign(add(help, 'a', 'Epistola offers support'), { href: SUPPORT_URL, target: '_blank', rel: 'noopener noreferrer' });
+    help.append(': ');
+    Object.assign(add(help, 'a', SUPPORT_EMAIL), { href: `mailto:${SUPPORT_EMAIL.replaceAll('+', '%2B')}` });
   }
   for (const document of documents) {
     const card = add(result, 'section');

@@ -1,6 +1,7 @@
 package epistola.connector;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -14,6 +15,12 @@ class ModuleTest {
 
     private static final Pattern LIBRARY =
             Pattern.compile("\\(groupId \"([^\"]+)\"\\) \\(artifactId \"([^\"]+)\"\\) \\(version \"([^\"]+)\"\\)");
+
+    @Test
+    void hasTheVersionOfTheConnector() throws IOException {
+        String module = Files.readString(Path.of("../module/module.scm"));
+        assertTrue(module.contains("(with settings 'version \"" + System.getProperty("version") + "\")"));
+    }
 
     @Test
     void namesTheLibrariesThatTheConnectorIsTestedWith() throws IOException {

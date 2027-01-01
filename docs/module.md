@@ -81,6 +81,8 @@ Good to know:
 - **Licences.** The module is under the Apache License 2.0. One library in it, Epistola's Java client, is under the EUPL-1.2.
   [What that means for your app](marketplace-licences.md): nothing, unless you change that library or pass the app on.
 
+**Support**: support+mendix@epistola.app, or [epistola.app](https://epistola.app).
+
 ## When it fails
 
 The action raises an error, so the error handling of the microflow applies. `$latestError/Message` says what is wrong:
@@ -112,4 +114,6 @@ Differences that remain:
 - Fonts: Epistola embeds Liberation Sans, Mendix refers to Helvetica on the reader's computer.
 - Titles are not marked as headings for screen readers, because a heading in Epistola has a fixed size.
 - The short date of six languages differs in a detail: es_MX, es_AR, bg_BG, sl_SI, sr_RS and vi_VN.
+- Mendix 11.18 leaves out the number of pages in "Page 1 of 3". The converted document has it.
+- In an app on Java 25, Mendix writes a comma between a Dutch date and the time. The converted document does not.
 - Characters that the font does not have, such as Chinese, make a document fail.

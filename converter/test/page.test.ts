@@ -6,7 +6,7 @@ import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright';
-import { SUPPORT_URL, convertApp, releaseVersion } from '../src/index.ts';
+import { SUPPORT_EMAIL, SUPPORT_URL, convertApp, releaseVersion } from '../src/index.ts';
 import { readAppFile } from '../src/mendix/node.ts';
 import { buildDemoApp } from './demo-app.ts';
 
@@ -42,6 +42,7 @@ describe('the page', () => {
     await page.getByText('Mendix 10.24.0: 4 found, 3 converted').waitFor();
     assert.equal(await page.locator('section').count(), 4);
     assert.equal(await page.getByRole('link', { name: 'Epistola offers support' }).getAttribute('href'), SUPPORT_URL);
+    assert.equal(await page.getByRole('link', { name: SUPPORT_EMAIL }).getAttribute('href'), 'mailto:support%2Bmendix@epistola.app'); // A + can become a space.
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download' }).click()]);
     const file = path.join(folder, 'result.zip');
     await download.saveAs(file);

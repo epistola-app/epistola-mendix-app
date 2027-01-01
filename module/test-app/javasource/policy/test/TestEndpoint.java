@@ -34,6 +34,10 @@ public final class TestEndpoint extends RequestHandler {
             response.setStatus(isBusy() ? 503 : 200);
             return;
         }
+        if (microflow.equals("speak")) {
+            speak(request.getParameter("user"), request.getParameter("language"));
+            return;
+        }
         IContext context = contextOf(request.getParameter("user"));
         context.startTransaction();
         try {
@@ -67,6 +71,17 @@ public final class TestEndpoint extends RequestHandler {
                 .setAmount(1)
                 .execute(Core.createSystemContext())
                 .isEmpty();
+    }
+
+    /** Gives somebody another language, as the language selector does. */
+    private static void speak(String user, String language) throws Exception {
+        IContext system = Core.createSystemContext();
+        IMendixObject account = find(system, "System.User", "Name", user);
+        account.setValue(
+                system,
+                "System.User_Language",
+                find(system, "System.Language", "Code", language).getId());
+        Core.commit(system, account);
     }
 
     /** Makes room for people who sign in. */

@@ -2,15 +2,15 @@
 
 ## Needs a decision
 
-1. **Where to ask for support.** The converter now points to https://epistola.app. A page or a number for this purpose would
-   be better; it is one line in `converter/src/epistola/issues.ts`.
-2. **The EUPL in the module.** Whether the Marketplace accepts it, disclosed and justified
-   ([ADR 0009](adr/0009-the-official-client.md)), we hear when we submit the module.
+- **The EUPL in the module.** Whether the Marketplace accepts it, disclosed and justified
+  ([ADR 0009](adr/0009-the-official-client.md)), Mendix has to say: one of its pages allows that, and
+  [another](https://docs.mendix.com/appstore/submit-content/governance-process/) only names licences that are not allowed.
 
 ## Needs another release
 
 - **Epistola's Java client on Maven Central.** Mendix gets the libraries of a module there. Our own build takes 2.2.0-rc.4 from
-  `packages.epistola.app`, but the app of a customer would not find it. So the module cannot be released before the client is. Then:
+  `packages.epistola.app`, which the app of a customer does not know. That app runs, because the package holds the library too, but
+  Studio Pro shows an error. So the client is released first. Then:
   the released version in `connector/build.gradle.kts` and `module/module.scm`, and remove `packages.epistola.app` from
   `module/scripts/in-container.sh`, so that our test finds the client the way a customer does.
 
@@ -19,7 +19,8 @@
 1. **Mendix 10.** The module needs 11.12, the oldest version that the Mendix CLI writes. Many apps with old templates are
    still on 9 or 10. The converter reads those, but the app must be upgraded before the module fits. A package for Mendix
    10 needs Studio Pro 10 on Windows.
-2. **Newer versions.** The package imports into 11.18 without model errors. It was compiled and run in 11.12 only.
+2. **Studio Pro itself.** Everything was made and tested with the Mendix CLI, in 11.12 and 11.18. What to try by hand is in
+   [`marketplace.md`](marketplace.md#steps).
 3. **Associations between objects of one entity**, such as an employee and the manager. The connector goes from parent to
    child, as Mendix itself does; for letters that is tested. Whether the old templates did the same was not checked.
 4. **Letters on more than one server.** Two servers may fetch the same PDF at once. By design that gives one document; it was tried
@@ -39,5 +40,3 @@
 - The app shares its data with Epistola as types, so that designers use them and nothing needs linking. Needs an Epistola newer
   than 2.2 ([ADR 0010](adr/0010-letters-are-linked-in-the-app.md)).
 - Documents with more than one input of the same entity.
-- For the Marketplace: checksums. The list of components is in
-  [`marketplace-licences.md`](marketplace-licences.md).

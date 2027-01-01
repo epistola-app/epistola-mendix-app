@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- The cover of the module on the Marketplace; cover.ts makes a JPG of it. Mendix names two shapes: at least 600 x 420, and 600 x 240.
+     So this is 600 x 420, and everything that matters is in the 600 x 240 in the middle. -->
+<html lang="en">
+  <style>
+    @font-face { font-family: 'Space Grotesk'; src: url('space-grotesk.woff2'); font-weight: 300 700 }
+    body { margin: 0; position: relative; width: 600px; height: 420px; overflow: hidden; background: #fdf6f1; color: #4f2f2b; font-family: 'Space Grotesk' }
+    main { position: absolute; left: 36px; top: 90px; width: 268px; height: 240px; display: flex; flex-direction: column; justify-content: center }
+    main img { width: 68px; margin-left: -10px }
+    h1 { margin: 10px 0 8px; font-size: 46px; line-height: 1; letter-spacing: -0.03em; font-weight: 600 }
+    p { margin: 0; font-size: 21px; line-height: 1.25; color: #724e47; text-wrap: balance }
+    .letter { position: absolute; left: 336px; top: -24px; width: 340px; transform: rotate(5deg); border: 2px solid #4f2f2b; border-radius: 3px; background: #fff }
+  </style>
+  <img class="letter" src="../../docs/images/letter.png" alt="">
+  <main>
+    <img src="logo.svg" alt="">
+    <h1>Epistola</h1>
+    <p>Letters and documents for your Mendix app</p>
+  </main>
+</html>

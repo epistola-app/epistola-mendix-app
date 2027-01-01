@@ -15,6 +15,7 @@ package are results. For using it, see [`docs/module.md`](../docs/module.md).
 | `test-app/` | The app of a fictional insurer: policies, three letters, and four old Document Templates to compare with Mendix. `theme/` is how it looks |
 | `test-app.sh`, `compose.yml` | Starts and tests that app, with an Epistola of its own |
 | `test/` | The tests |
+| `marketplace.sh`, `marketplace/` | Collects what the Mendix Marketplace asks for ([how to publish](../docs/marketplace.md)), and the texts and the cover for it |
 | `scripts/`, `toolbox/` | What runs in the container, and the container itself |
 
 ## Commands
@@ -25,6 +26,7 @@ mise run test-app        # build what changed, and start the test app: http://12
 mise run test:module     # the same, and test it
 mise run screenshots     # start it anew, and make the pictures in docs/images
 mise run test-app:stop   # stop it, and remove its data
+mise run marketplace     # build/marketplace: the package, the reports and the pictures for the Mendix Marketplace
 ```
 
 They need Podman. The first time, the toolbox downloads about 800 MB from Mendix. Using it means accepting
@@ -37,11 +39,18 @@ Epistola runs at http://127.0.0.1:4181, where you can look at the converted temp
 the demo version, with a key that is the same everywhere and public, so both are reachable from your own computer only.
 
 While working, leave the app running. Then `mise run test-app` only converts again, unless the module or the app changed, and
-`mise run test:module` leaves it running too. Settings, all optional: `TEST_APP_PORT`, `EPISTOLA_PORT`, and
-`EPISTOLA_SUITE_IMAGE` to try another version of Epistola.
+`mise run test:module` leaves it running too. Settings, all optional:
+
+| Setting | For |
+| --- | --- |
+| `TEST_APP_PORT`, `EPISTOLA_PORT` | Other ports than 4180 and 4181 |
+| `TEST_APP_NAME` | A second test app next to this one, from another working copy |
+| `TEST_APP_MENDIX` | The app in another version of Mendix, such as `11.18`. The module is still made in 11.12, as for a customer |
+| `EPISTOLA_SUITE_IMAGE` | Another version of Epistola |
 
 Without a licence, Mendix stops an app after a while. `mise run test-app` starts it again. It also lets only about six people sign in at
 once, and who closes the browser stays signed in for ten minutes. The tests need all six, so sign out before you run them.
+In 11.18, stop the app before you test again: it also counts those of the last test for a while.
 
 ## Showing it to somebody
 
@@ -80,5 +89,5 @@ wrong, not the test.
   or JavaScript skeleton. Copy it into the folder `actions`, and keep the user code.
 - **A template**: change it in `test-app/templates.scm` and in `converter/test/demo-app.ts`. They describe the same app; the
   second one lets the converter tests run without Mendix.
-- **A new Mendix version**: change `MENDIX_VERSION` in `toolbox/Containerfile` and `VERSION` in `scripts/in-container.sh`.
+- **A new Mendix version**: change `MENDIX_VERSION` in `toolbox/Containerfile`. To only try one: `TEST_APP_MENDIX`.
   A package works in the version that made it and in newer ones, so stay on the oldest that you support.

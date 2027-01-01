@@ -1,6 +1,7 @@
 ;; What people see: the policies, and one policy with its letters.
 
-(for-each (lambda (page) (change-layout! page 'Policy.App)) '(Epistola.Letter_Overview Epistola.Letter_Edit))
+(allow-marketplace-writes ; In Studio Pro: turn off "Imported module" in the settings of the module. Newer versions show it read-only.
+  (for-each (lambda (page) (change-layout! page 'Policy.App)) '(Epistola.Letter_Overview Epistola.Letter_Edit)))
 
 (create-page! 'Policy
   `(page Policy.Policy_View (layout Policy.App) (parameter Policy Policy.Policy) (title "Policy")

@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 
-const APP = process.env.TEST_APP_URL ?? 'http://127.0.0.1:4180';
+const APP = process.env.TEST_APP_URL ?? `http://127.0.0.1:${process.env.TEST_APP_PORT ?? 4180}`;
 const OUT = path.join(import.meta.dirname, '..', 'build', 'documents');
 mkdirSync(OUT, { recursive: true });
 
@@ -91,9 +91,16 @@ describe('the module', { concurrency: true }, () => {
     const texts = unzip('-p', file, 'third-party-licenses.txt');
     assert.ok(libraries.length >= 4);
     for (const library of libraries) assert.ok(texts.includes(`= ${library}\n`), library);
+    const components = unzip('-p', file, 'licensing.txt');
+    for (const library of libraries) assert.ok(components.includes(library.replace(/-\d.*$/, '')), library);
+    const widgets = unzip('-Z1', file).match(/(?<=^widgets\/).*\.mpk$/gm)!;
+    assert.deepEqual(widgets, ['com.mendix.widget.web.Combobox.mpk'], 'the widgets that licensing.txt names');
+    for (const widget of widgets) assert.ok(texts.includes(`= ${widget}: dependencies.txt\n`), widget);
+    assert.match(unzip('-p', file, 'README.md'), /support\+mendix@epistola\.app/);
     assert.match(texts, /Jonathan Hedley/, 'the copyright of jsoup');
     assert.match(texts, /EUROPEAN UNION PUBLIC LICENCE v\. 1\.2/, 'the licence of the Epistola client');
-    assert.match(unzip('-p', file, 'notice.txt'), /client-java[^]+EUPL-1\.2[^]+github\.com\/epistola-app\/epistola-contract/);
+    const notice = unzip('-p', file, 'notice.txt');
+    for (const text of ['client-java', 'EUPL-1.2', 'https://github.com/epistola-app/epistola-contract']) assert.ok(notice.includes(text), text);
     assert.match(unzip('-p', file, 'license.txt'), /Apache License\s+Version 2\.0/);
     assert.match(unzip('-p', file, 'notice.txt'), /Epistola Nederland B\.V\./);
   });
@@ -178,7 +185,10 @@ describe('the module', { concurrency: true }, () => {
       for (const user of [DUTCH, ENGLISH, GERMAN, TOKYO]) {
         it(`prints the same words in ${document} for ${user}`, async () => {
           const [own, mendix] = await Promise.all([print(`Epistola_${document}`, { user }), print(`Mendix_${document}`, { user })]);
-          assert.deepEqual(words(own), words(mendix));
+          // Mendix 11.18 leaves out how many pages there are, which is one here. And on Java 25, which its new apps have, there is
+          // a comma between a Dutch date and the time.
+          const standard = mendix.replace(/(Page 1 of|Pagina 1 van)(?! \d)/, '$1 1');
+          assert.deepEqual(words(own), words(user === DUTCH ? standard.replaceAll(/(\d), (?=\d\d:\d\d)/g, '$1 ') : standard));
         });
       }
     }
