@@ -1,7 +1,10 @@
 # Epistola for Mendix
 
-Lets a Mendix app make its documents with [Epistola](https://github.com/epistola-app/epistola-suite), and converts the
-old Document Templates that Mendix removes in version 12.
+Lets a Mendix app make its documents with [Epistola](https://github.com/epistola-app/epistola-suite):
+
+- **New letters without a developer.** An administrator of the app chooses a template that somebody designed in Epistola.
+  Employees use it at once, and a process can make it by itself. [How it works](docs/letters.md).
+- **The old Document Templates**, which Mendix removes in version 12, converted. [How it works](docs/module.md).
 
 > **Status: works, not released.** A real Mendix 11.12 app converts its templates and makes its PDFs with the module, against
 > a local Epistola Suite 2.2.2. No customer uses it yet. See
@@ -17,7 +20,7 @@ old Document Templates that Mendix removes in version 12.
 | --- | --- | --- |
 | [`converter/`](converter) | Reads an app file and turns every Document Template into an Epistola template plus a mapping | Once, by the developer |
 | [`connector/`](connector) | Collects the data from the app, asks Epistola for the PDF and returns it | Every time the app makes a document |
-| [`module/`](module) | The Mendix module: the connector as one Java action, with a test app | In the app |
+| [`module/`](module) | The Mendix module: the connector as Java actions, pages for letters, and a test app | In the app |
 
 ```
  once                                              every document
@@ -65,6 +68,19 @@ content security policy keeps it from sending anything.
 
 `node test/demo-app.ts /tmp/demo/Demo.mpr` makes a fictional app to try it on.
 
+## Trying it
+
+```bash
+mise run test-app        # then open http://127.0.0.1:4180
+mise run test-app:stop
+```
+
+This starts a Mendix app of a fictional insurer, with the module in it and an Epistola of its own. Sign in as
+`demo_administrator` (`Local-dev-admin-1`) to add the letter *Confirmation of cancellation*, and make it for a policy. Under
+*Compare with Mendix*, the PDF of an old template opens: made by Epistola, or by Mendix itself. It needs [mise](https://mise.jdx.dev) and Podman,
+but no Studio Pro, account or key. The first time takes longer, because it downloads about 800 MB from Mendix; using that
+means accepting [their agreement](module/README.md#commands).
+
 ## Developing
 
 ```bash
@@ -75,10 +91,8 @@ mise run module        # build the module package
 mise run test:module   # the module in a running Mendix app
 ```
 
-[`module/README.md`](module/README.md) explains the last two. The connector tests include a round trip to a running
-Epistola. They are skipped unless these are set: `EPISTOLA_URL`, `EPISTOLA_TENANT`, `EPISTOLA_NAMESPACE`,
-`EPISTOLA_API_KEY` and `EPISTOLA_CATALOG`, a catalog with the demo templates, such as the `mendix-module-test` that
-`test:module` imports. They also need `pdftotext`.
+[`module/README.md`](module/README.md) explains the last two. `test:module` also runs the connector tests that need a running
+Epistola; `mise run test` skips those. Both need `pdftotext`.
 
 Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before you open a pull request, and [`SECURITY.md`](SECURITY.md) to report a
 vulnerability. Never attach a real app: an `.mpr` file holds its owner's model.

@@ -41,12 +41,15 @@ new_app() { # name
 module() {
   new_app Module
   cp -R /module/javasource/. javasource/
+  cp -R /module/javascriptsource/. javascriptsource/
   cp -R /connector javasource/epistola/
-  change module /module/module.scm
-  diff -r /module/javasource/epistola/actions javasource/epistola/actions || {
-    echo "module.scm and javasource/epistola/actions declare a different action; copy the declaration above." >&2
-    exit 1
-  }
+  change module /module/module.scm /module/letters.scm
+  for source in javasource javascriptsource; do
+    diff -r "/module/$source/epistola/actions" "$source/epistola/actions" || {
+      echo "The model and the code in $source declare a different action; copy the declaration above." >&2
+      exit 1
+    }
+  done
   timed module-export mendix script run ./*.mpr -e "(export-module! 'Epistola \"/build/package\" 'replace)"
   add_licences
 }
@@ -81,11 +84,13 @@ test_app() {
   cp /module/test-app/logo.png .
   cp -R /module/test-app/javasource/. javasource/
   timed import mendix script run ./*.mpr -e "(import-module! \"$PACKAGE\")"
-  change test-app /module/test-app/domain.scm /module/test-app/templates.scm /module/test-app/microflows.scm
+  change test-app /module/test-app/domain.scm /module/test-app/templates.scm /module/test-app/microflows.scm \
+    /module/test-app/comparison.scm /module/test-app/letters.scm
   # The converter needs the model; run_app needs everything.
   rm -rf /build/Insurer && mkdir /build/Insurer
   cp -R ./*.mpr mprcontents /build/Insurer/
-  tar -C /work -cf /build/Insurer.tar Insurer
+  # test-app.sh builds again when a source is newer than this file, so it must be there only when it is complete.
+  tar -C /work -cf /build/Insurer.tar.new Insurer && mv /build/Insurer.tar.new /build/Insurer.tar
 }
 
 run_app() { # serves the test app with the converted documents

@@ -9,6 +9,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import epistola.connector.EpistolaDocuments.Catalog;
+import epistola.connector.EpistolaDocuments.Progress;
+import epistola.connector.EpistolaDocuments.State;
+import epistola.connector.EpistolaDocuments.Template;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -17,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,6 +50,12 @@ class EpistolaDocumentsTest {
 
     private int refusalStatus;
 
+    private String templates = releases("{\"version\": \"1.2.0\", \"releaseId\": \"r3\"}, {\"version\": \"1.1.0\"}");
+
+    private static String releases(String releases) {
+        return "{\"items\": [{\"key\": \"letter\", \"name\": \"A letter\", \"releases\": [" + releases + "]}]}";
+    }
+
     @BeforeEach
     void start() throws IOException {
         mapping = DataAssemblerTest.mapping("PolicySchedule");
@@ -74,6 +84,11 @@ class EpistolaDocumentsTest {
                 }
             }
             case "/documents/jobs/" + JOB -> {
+                if (refusal != null) {
+                    exchange.getResponseHeaders().add("Content-Type", "application/problem+json");
+                    reply(exchange, refusalStatus, refusal);
+                    break;
+                }
                 long asked = requests.stream()
                         .filter(request -> request.line().endsWith("/jobs/" + JOB))
                         .count();
@@ -83,13 +98,25 @@ class EpistolaDocumentsTest {
                         "{\"requestId\": \"" + JOB + "\", \"status\": \""
                                 + statuses.get((int) Math.min(asked, statuses.size()) - 1) + "\"}");
             }
-            case "/documents/jobs/" + JOB + "/items" ->
+            case "/documents/jobs/" + JOB + "/items", "/documents/jobs/" + JOB + "/items?page=0&size=1" ->
                 reply(
                         exchange,
                         200,
                         "{\"items\": [{\"status\": \"completed\", \"documentId\": \"" + DOCUMENT + "\"}]}");
             case "/documents/" + DOCUMENT + "/content" -> reply(exchange, 200, new String(PDF, StandardCharsets.UTF_8));
             case "/documents/" + DOCUMENT -> exchange.sendResponseHeaders(204, -1);
+            case "/catalogs?page=0&size=100" ->
+                reply(
+                        exchange,
+                        200,
+                        "{\"items\": [{\"registry\": \"r\", \"namespace\": \"n\", \"catalogKey\": \"c\"}]}");
+            case "/catalogs/r/n/c/templates?page=0&size=100" -> reply(exchange, 200, templates);
+            case "/catalogs/r/n/c/releases/1.2.0/templates/letter",
+                    "/catalogs/r/n/c/releases/draft1/templates/letter" ->
+                reply(
+                        exchange,
+                        200,
+                        "{\"key\": \"letter\", \"dataModel\": {\"properties\": {\"city\": {\"type\": \"string\"}}}}");
             default -> exchange.sendResponseHeaders(500, -1);
         }
         exchange.close();
@@ -101,9 +128,13 @@ class EpistolaDocumentsTest {
         exchange.getResponseBody().write(content);
     }
 
-    private byte[] generate(Duration patience) {
+    private EpistolaDocuments epistola(Duration patience) {
         URI url = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/");
-        return new EpistolaDocuments(url, "my-tenant", "secret", patience)
+        return new EpistolaDocuments(url, "my-tenant", "secret", patience);
+    }
+
+    private byte[] generate(Duration patience) {
+        return epistola(patience)
                 .generate(
                         new Catalog(null, "sales", "letters"),
                         mapping,
@@ -196,5 +227,77 @@ class EpistolaDocumentsTest {
                 "Epistola did not finish Policy.PolicySchedule within 1 seconds.",
                 assertThrows(EpistolaException.class, () -> generate(Duration.ofSeconds(1)))
                         .getMessage());
+    }
+
+    private static final Catalog CATALOG = new Catalog("r", "n", "c");
+
+    @Test
+    void readsTheFieldsOfTheNewestRelease() {
+        EpistolaDocuments epistola = epistola(Duration.ofSeconds(1));
+        assertEquals(List.of(new Template(CATALOG, "letter", "A letter", null)), epistola.templates());
+        assertEquals("city", epistola.fields(CATALOG, "letter").getFirst().path());
+        templates = releases("{\"version\": null, \"releaseId\": \"draft1\"}");
+        assertEquals("city", epistola.fields(CATALOG, "letter").getFirst().path());
+        var gone = assertThrows(EpistolaException.class, () -> epistola.fields(CATALOG, "other"));
+        assertEquals("Epistola has no template other in the catalog c any more.", gone.getMessage());
+    }
+
+    private static final String WAITING =
+            "awaiting-input\", \"interactive\": {\"url\": \"https://epistola.example/form/1\"}, \"x\": \"";
+
+    @Test
+    void letsAPersonCompleteADocument() {
+        statuses = List.of(WAITING, "pending", "completed");
+        EpistolaDocuments epistola = epistola(Duration.ofSeconds(1));
+        Progress started = epistola.start(
+                CATALOG, "letter", "A letter", Map.of("city", "Utrecht"), "nl_NL", "https://app.example/p/policy");
+        String body = requests.getFirst().body();
+        for (String part : List.of(
+                "\"trigger\":\"always\"",
+                "\"locale\":\"nl-NL\"",
+                "\"returnUrl\":\"https://app.example/p/policy\"",
+                "\"city\":\"Utrecht\"")) {
+            assertTrue(body.contains(part), part + " is not in " + body);
+        }
+        assertEquals(State.WAITING, started.state());
+        assertEquals(URI.create("https://epistola.example/form/1"), started.form());
+
+        assertEquals(State.BUSY, epistola.progress(started.request()).state());
+        assertEquals(State.DONE, epistola.progress(started.request()).state());
+        assertArrayEquals(PDF, epistola.download(started.request()));
+        epistola.forget(started.request());
+        assertEquals("DELETE /documents/" + DOCUMENT, requests.getLast().line());
+    }
+
+    @Test
+    void saysHowADocumentEnded() {
+        UUID job = UUID.fromString(JOB);
+        statuses = List.of("cancelled");
+        assertEquals(
+                State.CANCELLED, epistola(Duration.ofSeconds(1)).progress(job).state());
+        statuses = List.of("failed\", \"errorMessage\": \"No font");
+        Progress failed = epistola(Duration.ofSeconds(1)).progress(job);
+        assertEquals(State.FAILED, failed.state());
+        assertEquals("No font", failed.problem());
+    }
+
+    @Test
+    void givesUpOnADocumentThatEpistolaLost() {
+        refusalStatus = 404;
+        refusal = "{\"type\": \"https://epistola.app/errors/not-found\", \"title\": \"Not Found\", \"status\": 404}";
+        EpistolaDocuments.Progress progress = epistola(Duration.ofSeconds(1)).progress(UUID.fromString(JOB));
+        assertEquals(EpistolaDocuments.State.FAILED, progress.state());
+        assertEquals("Epistola no longer has this document.", progress.problem());
+    }
+
+    @Test
+    void asksAgainLaterWhenSomethingElseIsWrong() {
+        refusalStatus = 404;
+        refusal = "{\"title\": \"Not Found\", \"status\": 404}"; // Of a proxy, or a wrong address.
+        assertThrows(
+                EpistolaException.class, () -> epistola(Duration.ofSeconds(1)).progress(UUID.fromString(JOB)));
+        refusalStatus = 503;
+        assertThrows(
+                EpistolaException.class, () -> epistola(Duration.ofSeconds(1)).progress(UUID.fromString(JOB)));
     }
 }

@@ -39,8 +39,8 @@ tasks.test {
     systemProperty("libraries", configurations.implementation.get().dependencies.joinToString(" ") { "${it.group}:${it.name}:${it.version}" })
     inputs.file("../module/module.scm")
     testLogging { events("passed", "skipped", "failed") }
-    // Only for the test against a running Epistola; see README.md.
-    listOf("EPISTOLA_URL", "EPISTOLA_TENANT", "EPISTOLA_API_KEY", "EPISTOLA_NAMESPACE", "EPISTOLA_CATALOG").forEach { inputs.property(it, System.getenv(it) ?: "") }
+    // Only for the test against a running Epistola, which module/test-app.sh runs.
+    listOf("EPISTOLA_URL", "EPISTOLA_TENANT", "EPISTOLA_API_KEY", "EPISTOLA_REGISTRY", "EPISTOLA_NAMESPACE", "EPISTOLA_CATALOG").forEach { inputs.property(it, System.getenv(it) ?: "") }
 }
 
 // What the module ships, for the scan on vulnerabilities (mise run vulnerabilities).

@@ -12,8 +12,8 @@
   "scripts": {
     "test": "node --test 'test/*.test.ts'",
     "typecheck": "tsc",
-    "format": "prettier --write . ../module/test",
-    "lint": "prettier --check . ../module/test",
+    "format": "prettier --write . ../module/test ../module/test-app",
+    "lint": "prettier --check . ../module/test ../module/test-app",
     "build:page": "node scripts/build-page.ts"
   },
   "devDependencies": {

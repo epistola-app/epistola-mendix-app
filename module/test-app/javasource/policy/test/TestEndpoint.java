@@ -26,6 +26,10 @@ public final class TestEndpoint extends RequestHandler {
     @Override
     protected void processRequest(IMxRuntimeRequest request, IMxRuntimeResponse response, String microflow)
             throws Exception {
+        if (microflow.equals("signOut")) {
+            signOut();
+            return;
+        }
         try {
             IContext context = contextOf(request.getParameter("user"));
             String language = request.getParameter("language");
@@ -50,6 +54,12 @@ public final class TestEndpoint extends RequestHandler {
         }
     }
 
+    /** Makes room for people who sign in. */
+    private static synchronized void signOut() {
+        SESSIONS.values().forEach(Core::logout);
+        SESSIONS.clear();
+    }
+
     /** The context of a user with a language and a time zone, such as {@code nl_NL,Asia/Tokyo}; it is made if needed. */
     private static synchronized IContext contextOf(String user) throws Exception {
         IContext system = Core.createSystemContext();
@@ -58,23 +68,29 @@ public final class TestEndpoint extends RequestHandler {
         }
         ISession session = SESSIONS.get(user);
         if (session == null) {
-            String[] settings = user.split(",");
-            IMendixObject created = Core.instantiate(system, "System.User");
-            created.setValue(system, "Name", user);
-            created.setValue(system, "Password", "Not-Used-1!");
-            created.setValue(
-                    system,
-                    "System.User_Language",
-                    find(system, "System.Language", "Code", settings[0]).getId());
-            created.setValue(
-                    system,
-                    "System.User_TimeZone",
-                    find(system, "System.TimeZone", "Code", settings[1]).getId());
-            Core.commit(system, created);
+            if (find(system, "System.User", "Name", user) == null) {
+                create(system, user);
+            }
             session = Core.initializeSession(Core.getUser(system, user), null);
             SESSIONS.put(user, session);
         }
         return session.createContext();
+    }
+
+    private static void create(IContext system, String user) throws Exception {
+        String[] settings = user.split(",");
+        IMendixObject created = Core.instantiate(system, "System.User");
+        created.setValue(system, "Name", user);
+        created.setValue(system, "Password", "Not-Used-Anywhere-1!");
+        created.setValue(
+                system,
+                "System.User_Language",
+                find(system, "System.Language", "Code", settings[0]).getId());
+        created.setValue(
+                system,
+                "System.User_TimeZone",
+                find(system, "System.TimeZone", "Code", settings[1]).getId());
+        Core.commit(system, created);
     }
 
     private static IMendixObject find(IContext context, String entity, String attribute, String value) {
