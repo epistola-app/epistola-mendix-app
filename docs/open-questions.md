@@ -35,7 +35,7 @@
 
 - Conditional table rows, images from data and output as Word: limits of Epistola, not of the converter.
 - Letters: a preview in the app, what the employee typed back into the app, a task when a process cannot make its letter, a choice
-  between variants, and pages in Dutch and German ([`letters.md`](letters.md#not-yet)).
+  between variants, and pages in German ([`letters.md`](letters.md#not-yet)).
 - The app shares its data with Epistola as types, so that designers use them and nothing needs linking. Needs an Epistola newer
   than 2.2 ([ADR 0010](adr/0010-letters-are-linked-in-the-app.md)).
 - Documents with more than one input of the same entity.

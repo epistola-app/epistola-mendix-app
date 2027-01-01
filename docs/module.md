@@ -68,7 +68,8 @@ Good to know:
 - **Access rules do not apply**, as in every Java action. The mapping decides what a document holds. Check in the microflow
   whether the user may have the document.
 - **The microflow waits, up to about five seconds per document.** Making the PDF takes milliseconds, but Epistola 2.2.2 looks
-  for new work every five seconds. Documents that are asked for at the same time are ready at the same time, so for many
+  for new work every five seconds. Meanwhile the microflow keeps its connection to the database of the app, and an app has a
+  limited number of those. Documents that are asked for at the same time are ready at the same time, so for many
   documents use a task queue with several threads. On a server of your own, the setting is
   `epistola.generation.polling.interval-ms`.
 - **Data leaves the app**: it goes to the Epistola server that you configured, and nowhere else. The action deletes the PDF
@@ -102,7 +103,7 @@ The action raises an error, so the error handling of the microflow applies. `$la
 The tests let a real Mendix app make four documents twice, with Mendix and with Epistola, for users in three languages and
 four time zones. The words are the same. This is one of them, with Epistola on the left:
 
-![The same policy schedule by Epistola and by Mendix](comparison.png)
+![The same policy schedule by Epistola and by Mendix](images/comparison.png)
 
 Differences that remain:
 
