@@ -37,6 +37,10 @@ run = "module/test-app.sh start"
 description = "Stop the test app and its Epistola, and remove their data"
 run = "module/test-app.sh stop"
 
+[tasks.screenshots]
+description = "Make the pictures in docs/images again, from a fresh test app"
+run = ["module/test-app.sh stop", "module/test-app.sh start", "node module/test/screenshots.ts"]
+
 [tasks."test:module"]
 description = "Tests in the test app; starts it if needed"
 run = "module/test-app.sh test"

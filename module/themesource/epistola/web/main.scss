@@ -105,8 +105,22 @@
     margin: 0;
   }
 
-  .mx-listview-empty {
-    color: var(--gray-700);
+  // The text below the list says it better than "No items found".
+  &:has(.mx-listview-empty) {
+    display: none;
+  }
+}
+
+.epistola-empty {
+  display: none;
+  margin: 0;
+  padding: 16px 20px;
+  border: 1px dashed var(--border-color-default);
+  border-radius: var(--border-radius-default, 8px);
+  color: var(--gray-700);
+
+  .epistola-list:has(.mx-listview-empty) + & {
+    display: block;
   }
 }
 
@@ -125,6 +139,14 @@
 
 .epistola-quiet {
   color: var(--gray-700);
+}
+
+.epistola-sentences {
+  margin-top: 4px;
+
+  > .mx-text + .mx-text::before {
+    content: " ";
+  }
 }
 
 .epistola-panel {

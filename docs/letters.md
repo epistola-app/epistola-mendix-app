@@ -3,6 +3,8 @@
 Somebody designs a letter in Epistola. An administrator of the Mendix app links it to the data of the app, and employees can
 use it at once. For a new letter, nobody opens Studio Pro and the app is not deployed again.
 
+![A letter in Epistola's editor](images/letter-design.png)
+
 To convert the Document Templates that an app has already, see [`module.md`](module.md). Both can be used in one app.
 
 ## Once: the developer
@@ -35,6 +37,8 @@ Letters in a process need none of these three.
 
 ## For every new letter: the administrator
 
+![The letters of the app, and which of them employees can choose](images/letters.png)
+
 Under *Letters*, choose *Add a letter* and a template. The module reads which fields the template has and links those that have
 the same name in the app: *Customer › Full name* gets `FullName` of the customer of the policy. Check the list, and change
 what is wrong. A field without a link is for the employee.
@@ -51,11 +55,15 @@ the template again. Until then an employee sees a new field in the form, and a p
 
 ## Every day: the employee
 
+![Epistola's form, with the letter next to it](images/letter-form.png)
+
 *New letter*, choose one, and Epistola's form opens with what the app knows. The employee completes it, looks at the preview and
 presses *Submit*. They come back to the policy, where the PDF appears within seconds. Who leaves halfway can continue from the
 list, for as long as the form is open (a day, unless the server says otherwise).
 
 What the employee types goes in the letter, not in the app.
+
+![The letter that the customer gets](images/letter.png)
 
 ## In a process
 
@@ -97,4 +105,4 @@ says so. It also raises one when the app no longer has data that the letter need
 - A choice between the variants of a template, such as languages. The default variant is used.
 - Storing what the employee typed in the app, and a task for somebody when a process cannot make its letter.
 - Many letters at once. Use a task queue around the action.
-- Pages in other languages than English.
+- Pages in other languages than English and Dutch. The names of letters and fields come from the template, and are not translated.

@@ -30,6 +30,10 @@ public final class TestEndpoint extends RequestHandler {
             signOut();
             return;
         }
+        if (microflow.equals("ready")) {
+            response.setStatus(isBusy() ? 503 : 200);
+            return;
+        }
         IContext context = contextOf(request.getParameter("user"));
         context.startTransaction();
         try {
@@ -55,6 +59,14 @@ public final class TestEndpoint extends RequestHandler {
         } finally {
             context.rollbackTransaction(); // The policies of a test are not for who looks at the app.
         }
+    }
+
+    /** The policies that are there from the start get their letters in the background. */
+    private static boolean isBusy() throws Exception {
+        return !Core.createXPathQuery("//System.QueuedTask[QueueName='Policy.WelcomeLetters']")
+                .setAmount(1)
+                .execute(Core.createSystemContext())
+                .isEmpty();
     }
 
     /** Makes room for people who sign in. */

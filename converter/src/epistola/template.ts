@@ -47,6 +47,8 @@ export interface TemplateDocument {
   variants: Variant[];
   /** The data that the document needs. */
   schema: JsonSchema;
+  /** Fictional data to show it with in the editor. By default, something that fits the schema. */
+  example?: object;
   page: PageSettings;
   /** For everything that a block does not set. */
   documentStyles: Styles;

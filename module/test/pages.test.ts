@@ -9,6 +9,7 @@ import { ADMINISTRATOR, EMPLOYEE, signIn, signOut, speak, type Page } from './br
 
 const LETTER = 'Confirmation of cancellation';
 const COPY = 'Second welcome';
+const CUSTOMER = 'Tess van Leeuwen';
 
 describe('the pages', () => {
   let administrator: Page;
@@ -16,7 +17,7 @@ describe('the pages', () => {
   before(async () => {
     administrator = await signIn(ADMINISTRATOR);
     employee = await signIn(EMPLOYEE);
-    await speak(employee, 'English, United States');
+    await speak(employee, 'English');
   });
   after(() => Promise.all([administrator, employee].filter(Boolean).map(signOut)));
 
@@ -53,16 +54,21 @@ describe('the pages', () => {
       }
     }
 
-    /** Chooses the letter for a new policy, and waits for the form of Epistola. */
-    async function start(): Promise<void> {
-      await employee.getByRole('button', { name: 'New letter' }).click();
+    /** Chooses the letter for a policy, and waits for the form of Epistola. */
+    async function start(newLetter = 'New letter'): Promise<void> {
+      await employee.getByRole('button', { name: newLetter }).click();
       await employee.getByRole('button', { name: LETTER }).dblclick(); // Once too often, as people do. It starts one letter.
       await employee.getByLabel('Reason').waitFor();
     }
 
-    const documents = async () => (await employee.locator('.mx-name-documentName').allInnerTexts()).sort();
+    const document = (letter: string, status = '') => employee.locator('.mx-name-documentLine').filter({ hasText: letter }).filter({ hasText: status });
 
-    const open = (letter: string) => read(() => employee.getByRole('listitem').filter({ hasText: letter }).getByRole('button', { name: 'Open' }).click());
+    async function documents(): Promise<string[]> {
+      const [names, statuses] = await Promise.all(['Name', 'Status'].map((part) => employee.locator(`.mx-name-document${part}`).allInnerTexts()));
+      return names!.map((name, i) => `${name}: ${statuses![i]}`).sort();
+    }
+
+    const open = (letter: string) => read(() => document(letter).getByRole('button', { name: 'Open' }).click());
 
     it('belong to the administrator', async () => {
       assert.equal(await employee.getByRole('menuitem', { name: 'Letters' }).count(), 0);
@@ -119,6 +125,7 @@ describe('the pages', () => {
       await details().getByRole('button', { name: 'Save' }).click();
       await administrator.getByRole('heading', { name: COPY }).waitFor();
       await administrator.getByRole('button', { name: 'Letters' }).click();
+      await administrator.getByRole('listitem').filter({ hasText: COPY }).waitFor();
       await remove(COPY);
       await administrator.getByRole('listitem').filter({ hasText: LETTER }).getByRole('button', { name: 'Edit' }).click();
       // What was chosen before, was saved at once.
@@ -127,6 +134,15 @@ describe('the pages', () => {
 
     it('wait until the administrator offers them', async () => {
       await employee.getByRole('button', { name: 'New policy' }).click();
+      const policy = employee.getByRole('dialog', { name: 'New policy' });
+      await policy.getByLabel('Policyholder').fill('');
+      await policy.getByRole('button', { name: 'Create policy' }).click();
+      await policy.getByText('Enter a name.').waitFor();
+      await policy.getByLabel('Policyholder').fill(CUSTOMER);
+      await policy.getByLabel('Starts on').fill('1/4/2027');
+      await policy.getByLabel('Starts on').press('Tab');
+      await policy.getByRole('button', { name: 'Create policy' }).click();
+      await employee.getByRole('heading', { level: 1, name: 'Policy 2027-' }).waitFor();
       await employee.getByRole('button', { name: 'New letter' }).click();
       await employee.getByText('Choose a letter.').waitFor();
       assert.equal(await employee.getByRole('button', { name: LETTER }).count(), 0);
@@ -140,48 +156,54 @@ describe('the pages', () => {
 
     it('come with a new policy', async () => {
       assert.deepEqual(await documents(), ['Welcome letter: Done']);
-      assert.match(await open('Welcome letter'), /Dear Sanne de Vries, Your policy 2027-\d+ starts on/);
+      assert.match(await open('Welcome letter'), new RegExp(`Dear ${CUSTOMER}, Your policy 2027-\\d+ starts on 4 January 2027`));
     });
 
     it('ask the employee for the rest, and come back to the policy', async () => {
-      const policy = await employee.getByRole('heading', { name: 'Policy' }).innerText();
+      const policy = await employee.getByRole('heading', { level: 1 }).innerText();
       await start();
-      assert.equal(await employee.getByLabel('Full name').inputValue(), 'Sanne de Vries');
-      assert.match(await employee.getByLabel('Last day of the policy').inputValue(), /^2027-01-0[45]$/);
+      assert.equal(await employee.getByLabel('Full name').inputValue(), CUSTOMER);
+      assert.equal(await employee.getByLabel('Last day of the policy').inputValue(), '2027-01-04');
       await employee.getByLabel('Reason').fill('You moved abroad');
       await employee.getByRole('button', { name: 'Submit' }).click();
-      await employee.getByText(`${LETTER}: Done`).waitFor();
-      assert.equal(await employee.getByRole('heading', { name: 'Policy' }).innerText(), policy);
+      await document(LETTER, 'Done').waitFor();
+      assert.equal(await employee.getByRole('heading', { level: 1 }).innerText(), policy);
       const text = await open(LETTER);
-      for (const part of ['Dear Sanne de Vries', policy.toLowerCase(), 'Reason: You moved abroad', '- Fire', '- Storm'])
+      for (const part of [`Dear ${CUSTOMER}`, policy.toLowerCase(), 'Reason: You moved abroad', 'Buildings € 350,000 € 244.30', 'Liability'])
         assert.ok(text.includes(part), `${part} in ${text}`);
     });
 
     it('can wait, and can be cancelled', async () => {
       await start();
       await employee.goBack();
-      await employee.getByText(`${LETTER}: To be completed`).waitFor();
-      await employee.getByRole('button', { name: 'Continue' }).click();
+      await document(LETTER, 'To be completed').waitFor();
+      const policy = await employee.getByRole('heading', { level: 1 }).innerText();
+      await employee.getByRole('button', { name: 'Policies' }).click();
+      const waiting = employee.locator('.mx-name-waitingLine').filter({ hasText: `${CUSTOMER}, ${policy.toLowerCase()}` });
+      await waiting.getByRole('button', { name: 'Continue' }).waitFor();
+      await employee.goBack();
+      await document(LETTER).getByRole('button', { name: 'Continue' }).click();
       await employee.getByLabel('Reason').waitFor();
       await employee.getByRole('button', { name: 'Cancel' }).click();
-      await employee.getByText(`${LETTER}: Cancelled`).waitFor();
+      await document(LETTER, 'Cancelled').waitFor();
       assert.deepEqual(await documents(), [`${LETTER}: Cancelled`, `${LETTER}: Done`, 'Welcome letter: Done']);
     });
 
     it('open the form in the language of the employee', async () => {
-      await speak(employee, 'Dutch, Netherlands');
-      await start();
+      await speak(employee, 'Nederlands');
+      await start('Nieuwe brief');
       await employee.getByRole('button', { name: 'Verzenden' }).waitFor();
       await employee.getByRole('button', { name: 'Annuleren' }).click();
-      await employee.getByRole('button', { name: 'New letter' }).waitFor();
-      await speak(employee, 'English, United States');
+      await employee.getByRole('button', { name: 'Nieuwe brief' }).waitFor();
+      await speak(employee, 'English');
     });
   });
 
   describe('the comparison', () => {
     const press = (button: string) => read(() => employee.getByRole('button', { name: button }).first().click());
 
-    before(() => employee.getByRole('menuitem', { name: 'Compare with Mendix' }).last().click());
+    before(() => employee.getByRole('menuitem', { name: 'Old templates' }).last().click());
+    after(() => speak(employee, 'English')); // Mendix remembers it.
 
     it('prints what the user typed, with Epistola and with Mendix', async () => {
       await employee.getByLabel('Policyholder').fill('Robin Jansen');
@@ -190,11 +212,14 @@ describe('the pages', () => {
         assert.match(text, /Policy schedule/, button);
         assert.match(text, /Robin Jansen/, button);
       }
+      // The policy keeps what was typed, and somebody may want to show it.
+      await employee.getByLabel('Policyholder').fill('Sanne de Vries');
+      await press('With Epistola');
     });
 
     it('follows the language that the user chooses', async () => {
-      await speak(employee, 'Dutch, Netherlands');
-      for (const button of ['With Epistola', 'With Mendix itself']) assert.match(await press(button), /Polisblad/, button);
+      await speak(employee, 'Nederlands');
+      for (const button of ['Met Epistola', 'Met Mendix zelf']) assert.match(await press(button), /Polisblad/, button);
     });
   });
 });

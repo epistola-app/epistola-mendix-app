@@ -42,7 +42,7 @@ services:
       MX_Epistola_Tenant: demo
       MX_Epistola_Registry: exchange.epistola.app
       MX_Epistola_Namespace: demo
-      MX_Epistola_Catalog: mendix-module-test
+      MX_Epistola_Catalog: old-templates
       MX_Epistola_ApiKey: epk_demo_000000000000000000000000000000000000
     volumes: [".:/module:ro", "./build:/build"]
     ports: ["127.0.0.1:${TEST_APP_PORT:-4180}:8080"]

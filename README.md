@@ -10,9 +10,17 @@ Lets a Mendix app make its documents with [Epistola](https://github.com/epistola
 > a local Epistola Suite 2.2.2. No customer uses it yet. See
 > [`docs/open-questions.md`](docs/open-questions.md).
 
-![The same document by Epistola and by Mendix](docs/comparison.png)
+![A policy in a Mendix app, with the letters that Epistola made for it](docs/images/policy.png)
 
-*Left: Epistola, after the conversion. Right: Mendix, from the original template.*
+*A policy in the [test app](#trying-it), the Mendix app of a fictional insurer. The welcome letter came by itself.*
+
+| The administrator links a letter to the data of the app | The employee adds what the app does not know |
+| --- | --- |
+| ![Every field of the letter, with where the app gets it](docs/images/letter-setup.png) | ![Epistola's form, with the letter next to it](docs/images/letter-form.png) |
+
+**An old Document Template, before and after.** Left: Epistola, after the conversion. Right: Mendix, from the original template.
+
+![The same document by Epistola and by Mendix](docs/images/comparison.png)
 
 ## Parts
 
@@ -75,11 +83,10 @@ mise run test-app        # then open http://127.0.0.1:4180
 mise run test-app:stop
 ```
 
-This starts a Mendix app of a fictional insurer, with the module in it and an Epistola of its own. Sign in as
-`demo_administrator` (`Local-dev-admin-1`) to add the letter *Confirmation of cancellation*, and make it for a policy. Under
-*Compare with Mendix*, the PDF of an old template opens: made by Epistola, or by Mendix itself. It needs [mise](https://mise.jdx.dev) and Podman,
-but no Studio Pro, account or key. The first time takes longer, because it downloads about 800 MB from Mendix; using that
-means accepting [their agreement](module/README.md#commands).
+This starts the Mendix app of a fictional insurer, with the module in it and an Epistola of its own. The sign-in page lets you
+continue as an employee or as an administrator, and [this walk](module/README.md#showing-it-to-somebody) shows everything in
+a few minutes. It needs [mise](https://mise.jdx.dev) and Podman, but no Studio Pro, account or key. The first time takes longer,
+because it downloads about 800 MB from Mendix; using that means accepting [their agreement](module/README.md#commands).
 
 ## Developing
 
@@ -89,6 +96,7 @@ mise run lint          # formatting and types
 mise run format
 mise run module        # build the module package
 mise run test:module   # the module in a running Mendix app
+mise run screenshots   # the pictures in docs/images
 ```
 
 [`module/README.md`](module/README.md) explains the last two. `test:module` also runs the connector tests that need a running
@@ -100,7 +108,8 @@ vulnerability. Never attach a real app: an `.mpr` file holds its owner's model.
 ## Licence
 
 Copyright 2026 Epistola Nederland B.V. Everything here is under the [Apache License 2.0](LICENSE), and free to use
-([ADR 0007](docs/adr/0007-apache-2.md)). Epistola Suite has a licence of its own.
+([ADR 0007](docs/adr/0007-apache-2.md)), except the font of the test app: [Figtree](https://github.com/erikdkennedy/figtree) has the
+[SIL Open Font License](LICENSES/OFL-1.1.txt). Epistola Suite has a licence of its own.
 
 The module package also holds libraries: Jackson, jsoup, and Epistola's Java client. That client is under the EUPL-1.2
 ([what that means for an app](docs/marketplace-licences.md)). All licences are in `third-party-licenses.txt` in the package.

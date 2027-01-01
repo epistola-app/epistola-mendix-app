@@ -44,7 +44,7 @@ module() {
   cp -R /module/javascriptsource/. javascriptsource/
   cp -R /module/themesource/. themesource/
   cp -R /connector javasource/epistola/
-  change module /module/module.scm /module/letters.scm
+  change module /module/module.scm /module/letters.scm /module/scripts/translate.scm /module/dutch.scm
   for source in javasource javascriptsource; do
     diff -r "/module/$source/epistola/actions" "$source/epistola/actions" || {
       echo "The model and the code in $source declare a different action; copy the declaration above." >&2
@@ -88,10 +88,14 @@ add_licences() {
 test_app() {
   new_app Insurer
   cp /module/test-app/logo.png .
+  cp -R /module/test-app/theme/web/. theme/web/
   cp -R /module/test-app/javasource/. javasource/
   timed import mendix script run ./*.mpr -e "(import-module! \"$PACKAGE\")"
-  change test-app /module/test-app/domain.scm /module/test-app/templates.scm /module/test-app/microflows.scm \
-    /module/test-app/comparison.scm /module/test-app/letters.scm
+  set --
+  for part in domain templates microflows data layout comparison people letters pages rights; do
+    set -- "$@" "/module/test-app/$part.scm"
+  done
+  change test-app "$@" /module/scripts/translate.scm /module/test-app/dutch.scm
   # The converter needs the model; run_app needs everything.
   rm -rf /build/Insurer && mkdir /build/Insurer
   cp -R ./*.mpr mprcontents /build/Insurer/

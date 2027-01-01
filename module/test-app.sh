@@ -52,7 +52,7 @@ start() {
   fi
   wait_for Epistola epistola-mendix-test_epistola_1 -H "Authorization: ApiKey $EPISTOLA_IMPORT_KEY" "$EPISTOLA_URL/api/tenants/demo/catalogs"
   rm -rf build/converted
-  node ../converter/src/cli.ts build/Insurer/Insurer.mpr --out build/converted --catalog mendix-module-test >build/convert.log
+  node ../converter/src/cli.ts build/Insurer/Insurer.mpr --out build/converted --catalog "Old templates" >build/convert.log
   node test-app/letters.ts build/letters.zip
   node test/import-catalog.ts build/converted/catalog.zip build/letters.zip
   # Epistola's form only goes back to addresses that it knows. By hand: Settings, Applications, Form return addresses.
@@ -65,6 +65,7 @@ start() {
     podman rm -f "$APP" >/dev/null 2>&1 || true
     compose up -d app
     wait_for "The app" "$APP" "$TEST_APP_URL"
+    wait_for "The first letters" "$APP" "$TEST_APP_URL/test/ready"
   fi
 }
 
@@ -87,7 +88,7 @@ case "${1:-}" in
     (
       cd ../connector
       export EPISTOLA_TENANT=demo EPISTOLA_REGISTRY=exchange.epistola.app EPISTOLA_NAMESPACE=demo
-      export EPISTOLA_CATALOG=mendix-module-test EPISTOLA_API_KEY=$EPISTOLA_IMPORT_KEY
+      export EPISTOLA_CATALOG=old-templates EPISTOLA_API_KEY=$EPISTOLA_IMPORT_KEY
       ./gradlew test --tests '*EpistolaIT' --rerun # Gradle does not see that Epistola changed
     ) >build/connector.log 2>&1 &
     connector=$!
