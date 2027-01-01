@@ -65,6 +65,18 @@ content security policy keeps it from sending anything.
 
 `node test/demo-app.ts /tmp/demo/Demo.mpr` makes a fictional app to try it on.
 
+## Trying it
+
+```bash
+mise run test-app        # then open http://127.0.0.1:4180
+mise run test-app:stop
+```
+
+This starts a Mendix app of a fictional insurer, with the module in it and an Epistola of its own. Change a policy, press a
+button, and the PDF opens: made by Epistola, or by Mendix itself to compare. It needs [mise](https://mise.jdx.dev) and Podman,
+but no Studio Pro, account or key. The first time takes longer, because it downloads about 800 MB from Mendix; using that
+means accepting [their agreement](module/README.md#commands).
+
 ## Developing
 
 ```bash
@@ -75,10 +87,8 @@ mise run module        # build the module package
 mise run test:module   # the module in a running Mendix app
 ```
 
-[`module/README.md`](module/README.md) explains the last two. The connector tests include a round trip to a running
-Epistola. They are skipped unless these are set: `EPISTOLA_URL`, `EPISTOLA_TENANT`, `EPISTOLA_NAMESPACE`,
-`EPISTOLA_API_KEY` and `EPISTOLA_CATALOG`, a catalog with the demo templates, such as the `mendix-module-test` that
-`test:module` imports. They also need `pdftotext`.
+[`module/README.md`](module/README.md) explains the last two. `test:module` also runs the connector tests that need a running
+Epistola; `mise run test` skips those. Both need `pdftotext`.
 
 Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before you open a pull request, and [`SECURITY.md`](SECURITY.md) to report a
 vulnerability. Never attach a real app: an `.mpr` file holds its owner's model.

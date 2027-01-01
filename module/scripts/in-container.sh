@@ -81,11 +81,12 @@ test_app() {
   cp /module/test-app/logo.png .
   cp -R /module/test-app/javasource/. javasource/
   timed import mendix script run ./*.mpr -e "(import-module! \"$PACKAGE\")"
-  change test-app /module/test-app/domain.scm /module/test-app/templates.scm /module/test-app/microflows.scm
+  change test-app /module/test-app/domain.scm /module/test-app/templates.scm /module/test-app/microflows.scm /module/test-app/page.scm
   # The converter needs the model; run_app needs everything.
   rm -rf /build/Insurer && mkdir /build/Insurer
   cp -R ./*.mpr mprcontents /build/Insurer/
-  tar -C /work -cf /build/Insurer.tar Insurer
+  # test-app.sh builds again when a source is newer than this file, so it must be there only when it is complete.
+  tar -C /work -cf /build/Insurer.tar.new Insurer && mv /build/Insurer.tar.new /build/Insurer.tar
 }
 
 run_app() { # serves the test app with the converted documents

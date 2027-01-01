@@ -1,0 +1,46 @@
+# What test-app.sh starts: the test app, and an Epistola of its own. All on your own computer, with fictional data. Nothing is
+# kept: stopping it removes the data.
+name: epistola-mendix-test
+services:
+  postgres:
+    image: docker.io/library/postgres:18.7
+    environment:
+      POSTGRES_DB: epistola
+      POSTGRES_USER: epistola
+      POSTGRES_PASSWORD: epistola
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U epistola"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  # The demo version. It makes the tenant "demo" by itself, and a key that is the same everywhere and public.
+  epistola:
+    image: ${EPISTOLA_SUITE_IMAGE:-ghcr.io/epistola-app/epistola-suite:2.2.2-demo}
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      SPRING_PROFILES_ACTIVE: demo,localauth
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/epistola
+      SPRING_DATASOURCE_USERNAME: epistola
+      SPRING_DATASOURCE_PASSWORD: epistola
+      LOCAL_AUTH_ADMIN_PASSWORD: local-dev-admin # of admin@local
+      LOCAL_AUTH_USER_PASSWORD: local-dev-user
+      # Nothing to the outside.
+      EPISTOLA_VERSIONCHECK_ENABLED: "false"
+      EPISTOLA_SHARING_INSTALLATIONID: "false"
+      EPISTOLA_SHARING_SUITEVERSION: "false"
+    ports: ["127.0.0.1:${EPISTOLA_PORT:-4181}:4000"]
+  # Runs what build.sh made. The constants of the module come from the environment, as they do in Mendix Cloud.
+  app:
+    image: localhost/epistola-mendix-toolbox:latest
+    pull_policy: never
+    command: ["sh", "/module/scripts/in-container.sh", "run-app"]
+    environment:
+      MX_Epistola_Url: http://epistola:4000
+      MX_Epistola_Tenant: demo
+      MX_Epistola_Registry: exchange.epistola.app
+      MX_Epistola_Namespace: demo
+      MX_Epistola_Catalog: mendix-module-test
+      MX_Epistola_ApiKey: epk_demo_000000000000000000000000000000000000
+    volumes: [".:/module:ro", "./build:/build"]
+    ports: ["127.0.0.1:${TEST_APP_PORT:-4180}:8080"]

@@ -5,6 +5,7 @@ java = "temurin-25"
 gitleaks = "8.30.1"
 trivy = "0.77.0"
 "pipx:reuse" = { version = "6.3.0", extras = "charset-normalizer" }
+"pipx:podman-compose" = "1.6.0"
 
 [tasks.setup]
 description = "Install the dependencies of the converter, and the Git hooks"
@@ -28,9 +29,17 @@ run = "./gradlew test"
 description = "Build the Mendix module package (module/build/package/Epistola.mpk)"
 run = "module/build.sh"
 
+[tasks.test-app]
+description = "Start a Mendix app with the module, and an Epistola for it, to try by hand (http://127.0.0.1:4180)"
+run = "module/test-app.sh start"
+
+[tasks."test-app:stop"]
+description = "Stop the test app and its Epistola, and remove their data"
+run = "module/test-app.sh stop"
+
 [tasks."test:module"]
-description = "Tests in a running Mendix app against a running Epistola; see module/README.md"
-run = "module/test.sh"
+description = "Tests in the test app; starts it if needed"
+run = "module/test-app.sh test"
 
 [tasks.test]
 description = "All tests that need no Mendix and no Epistola"

@@ -64,6 +64,18 @@
       "automerge": false
     },
     {
+      "description": "What the test app runs on, never automerged: CI cannot run it.",
+      "matchFileNames": ["module/compose.yml"],
+      "groupName": "test app",
+      "groupSlug": "test-app",
+      "automerge": false
+    },
+    {
+      "description": "Built on the computer of the developer, from module/toolbox.",
+      "matchPackageNames": ["localhost/epistola-mendix-toolbox"],
+      "enabled": false
+    },
+    {
       "description": "The container that builds the module has the Java of the Mendix version in it.",
       "matchFileNames": ["module/toolbox/Containerfile"],
       "matchUpdateTypes": ["major"],

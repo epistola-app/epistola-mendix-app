@@ -11,11 +11,12 @@
   (create-microflow! 'Policy
     `(microflow ,name (parameter Language String) (returns Policy.PolicyDocument) ,@(numbered steps))))
 
-(define (generate document . inputs)
+(define (generate-in language document . inputs)
   `(java-action Epistola.GenerateDocument
      (Document ,(string-append "'" document "'"))
      (InputObject ,(car inputs)) (SecondInputObject ,(cadr inputs)) (InputList ,(car (cddr inputs)))
-     (Target "$File") (Language "$Language")))
+     (Target "$File") (Language ,language)))
+(define (generate document . inputs) (apply generate-in "$Language" document inputs))
 
 (create-microflow! 'Policy
   '(microflow SUB_Policy_Create
@@ -43,6 +44,10 @@
 
 (define file '(create File Policy.PolicyDocument))
 (define policy '(call Policy.SUB_Policy_Create (result Policy)))
+(define (generate-with-mendix document)
+  `(action (Microflows$GenerateDocumentAction (fileVariableName "File") (documentType PDF)
+             (documentTemplate ,(symbol "Policy." document))
+             (parameterMappings (DocumentTemplateParameterMapping (widgetName "dataViewPolicy") (argument "$Policy"))))))
 (define customer '(retrieve Customer (over Policy Policy.Policy_Customer)))
 (define policies '(retrieve Policies (over Customer Policy.Policy_Customer)))
 
@@ -51,11 +56,7 @@
     (test-flow! (symbol "Epistola_" document)
       policy file (generate (string-append "Policy." document) "$Policy" "empty" "empty") '(end "$File"))
     (test-flow! (symbol "Mendix_" document)
-      policy file
-      `(action (Microflows$GenerateDocumentAction (fileVariableName "File") (documentType PDF)
-                 (documentTemplate ,(symbol "Policy." document))
-                 (parameterMappings (DocumentTemplateParameterMapping (widgetName "dataViewPolicy") (argument "$Policy")))))
-      '(end "$File")))
+      policy file (generate-with-mendix document) '(end "$File")))
   '("PolicySchedule" "ClaimOverview" "RenewalLetter"))
 
 (test-flow! 'Epistola_CustomerOverview

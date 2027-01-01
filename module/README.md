@@ -9,22 +9,31 @@ package are results. For using it, see [`docs/module.md`](../docs/module.md).
 | `javasource/epistola/actions` | The Java action. Only the part between `BEGIN USER CODE` and `END USER CODE` is ours |
 | `javasource/epistola/implementation` | The link between Mendix and the connector |
 | `../connector/src/main` | The connector, copied into the module as source |
-| `test-app/` | A fictional insurer with four old Document Templates, and microflows that print them |
+| `test-app/` | A fictional insurer with four old Document Templates, microflows that print them, and a page with buttons |
+| `test-app.sh`, `compose.yml` | Starts and tests that app, with an Epistola of its own |
 | `test/` | The tests |
 | `scripts/`, `toolbox/` | What runs in the container, and the container itself |
 
 ## Commands
 
 ```bash
-mise run module        # build/package/Epistola.mpk
-mise run test:module   # build, start the test app, test, stop
+mise run module          # build/package/Epistola.mpk
+mise run test-app        # build what changed, and start the test app: http://127.0.0.1:4180
+mise run test:module     # the same, and test it
+mise run test-app:stop   # stop it, and remove its data
 ```
 
-Both need Podman. The first time, the toolbox downloads about 800 MB from Mendix. Using it means accepting
+They need Podman. The first time, the toolbox downloads about 800 MB from Mendix. Using it means accepting
 their agreement. **Do not publish that image.**
 
-The test needs a running Epistola with a tenant for tests; [`test.sh`](test.sh) lists the variables. While working, start
-the app once with `./test.sh --keep`. Then `./test.sh --rerun` converts again and tests in under a minute.
+Epistola runs at http://127.0.0.1:4181, where you can look at the converted templates: `admin@local`, `local-dev-admin`. It is
+the demo version, with a key that is the same everywhere and public, so both are reachable from your own computer only.
+
+While working, leave the app running. Then `mise run test-app` only converts again, unless the module or the app changed, and
+`mise run test:module` leaves it running too. Settings, all optional: `TEST_APP_PORT`, `EPISTOLA_PORT`, and
+`EPISTOLA_SUITE_IMAGE` to try another version of Epistola.
+
+Without a licence, Mendix stops an app after a while. `mise run test-app` starts it again.
 
 ## How the test works
 

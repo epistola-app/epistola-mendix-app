@@ -18,11 +18,12 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
-/** From objects in the app to a PDF, against a running Epistola that has the demo catalog. See README.md. */
+/** From objects in the app to a PDF, against the Epistola of the test app; module/test-app.sh runs this. */
 @EnabledIfEnvironmentVariable(named = "EPISTOLA_URL", matches = ".+")
 class EpistolaIT {
 
-    private static final Catalog CATALOG = new Catalog("local", env("EPISTOLA_NAMESPACE"), env("EPISTOLA_CATALOG"));
+    private static final Catalog CATALOG =
+            new Catalog(env("EPISTOLA_REGISTRY"), env("EPISTOLA_NAMESPACE"), env("EPISTOLA_CATALOG"));
 
     private static String env(String name) {
         return System.getenv(name);

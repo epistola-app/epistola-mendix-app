@@ -26,12 +26,14 @@ what is not proven.
 - **Never commit a real app.** `.mpr` files hold customers' models. Tests use the fictional app in `converter/test/demo-app.ts`.
 - **The mapping is a contract** between converter and connector. Raise `formatVersion` in both when it changes, and copy
   the new demo mappings to `connector/src/test/resources/epistola/`.
-- **The demo app exists twice**: `converter/test/demo-app.ts` and `module/test-app/`. Change both.
+- **The demo app exists twice**: `converter/test/demo-app.ts` and `module/test-app/`. Change both, except for the page: only
+  `module/test-app/` has one.
 
 ## Commands
 
-`mise run test`, `mise run lint`, `mise run format`, `mise run page`, `mise run module` and `mise run test:module`
-([how](module/README.md)). Run `test:module` after any change to the converter, the connector or the module.
+`mise run test`, `mise run lint`, `mise run format`, `mise run page`, `mise run module`, `mise run test-app` to try the module by
+hand, and `mise run test:module` ([how](module/README.md)). Run `test:module` after any change to the converter, the connector
+or the module.
 
 ## Conventions
 

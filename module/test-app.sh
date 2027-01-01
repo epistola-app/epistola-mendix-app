@@ -1,0 +1,94 @@
+#!/bin/sh
+# The test app: a fictional insurer in Mendix, with the module and an Epistola of its own (compose.yml).
+#   test-app.sh start   build what changed, start both, and leave them running
+#   test-app.sh test    the same, and test; stops them afterwards, unless they were running already
+#   test-app.sh stop    stop both and remove their data
+set -eu
+cd "$(dirname "$0")"
+export TEST_APP_PORT="${TEST_APP_PORT:-4180}" EPISTOLA_PORT="${EPISTOLA_PORT:-4181}"
+export TEST_APP_URL="http://127.0.0.1:$TEST_APP_PORT" EPISTOLA_URL="http://127.0.0.1:$EPISTOLA_PORT"
+export EPISTOLA_IMPORT_KEY=epk_demo_000000000000000000000000000000000000
+APP=epistola-mendix-test_app_1
+
+compose() {
+  podman-compose -f compose.yml "$@" >build/compose.log 2>&1 || { cat build/compose.log >&2; return 1; }
+}
+
+running() { # and on the port that we want
+  [ "$(curl -s -m 2 -o /dev/null -w '%{http_code}' "$TEST_APP_URL")" = 200 ] && podman container exists "$APP"
+}
+
+outdated() { # whether anything that the app is built from has changed
+  [ ! -f build/Insurer.tar ] ||
+    [ -n "$(find module.scm javasource scripts test-app toolbox ../connector/src/main ../LICENSE ../NOTICE -newer build/Insurer.tar)" ]
+}
+
+wait_for() { # name, container, curl arguments...: until it answers with 200
+  name=$1 container=$2; shift 2
+  tries=0
+  until [ "$(curl -s -m 2 -o /dev/null -w '%{http_code}' "$@")" = 200 ]; do
+    tries=$((tries + 1))
+    if [ $tries -gt 180 ] || [ "$(podman container inspect -f '{{.State.Running}}' "$container")" != true ]; then
+      podman logs --tail 60 "$container" >&2
+      echo "$name did not start." >&2
+      exit 1
+    fi
+    sleep 1
+  done
+}
+
+start() {
+  mkdir -p build
+  echo "Starting Epistola..."
+  compose up -d epistola
+  if outdated; then
+    echo "Building the module and the app, about a minute..."
+    podman rm -f "$APP" >/dev/null 2>&1 || true
+    ./build.sh test-app
+  fi
+  wait_for Epistola epistola-mendix-test_epistola_1 -H "Authorization: ApiKey $EPISTOLA_IMPORT_KEY" "$EPISTOLA_URL/api/tenants/demo/catalogs"
+  rm -rf build/converted
+  node ../converter/src/cli.ts build/Insurer/Insurer.mpr --out build/converted --catalog mendix-module-test >build/convert.log
+  node test/import-catalog.ts build/converted/catalog.zip
+  if running; then
+    podman exec "$APP" sh /module/scripts/in-container.sh new-mappings
+  else
+    echo "Starting the app..."
+    podman rm -f "$APP" >/dev/null 2>&1 || true
+    compose up -d app
+    wait_for "The app" "$APP" "$TEST_APP_URL"
+  fi
+}
+
+stop() {
+  podman logs "$APP" >build/app.log 2>&1 || true
+  compose down -v
+}
+
+case "${1:-}" in
+  start)
+    start
+    echo "The test app: $TEST_APP_URL"
+    echo "Its Epistola: $EPISTOLA_URL (admin@local, local-dev-admin)"
+    echo "Stop them with: mise run test-app:stop"
+    ;;
+  test)
+    running || trap stop EXIT
+    start
+    rm -rf build/documents
+    (
+      cd ../connector
+      export EPISTOLA_TENANT=demo EPISTOLA_REGISTRY=exchange.epistola.app EPISTOLA_NAMESPACE=demo
+      export EPISTOLA_CATALOG=mendix-module-test EPISTOLA_API_KEY=$EPISTOLA_IMPORT_KEY
+      ./gradlew test --tests '*EpistolaIT' --rerun # Gradle does not see that Epistola changed
+    ) >build/connector.log 2>&1 &
+    connector=$!
+    failed=0
+    node --test test/*.test.ts || failed=1
+    wait $connector || failed=1
+    cat build/connector.log
+    exit $failed
+    ;;
+  stop) stop ;;
+  *) sed -n '2,5s/^# //p' test-app.sh >&2; exit 2 ;;
+esac

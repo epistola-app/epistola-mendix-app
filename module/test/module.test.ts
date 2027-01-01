@@ -1,5 +1,5 @@
 /**
- * The module in a running Mendix app, against a running Epistola. test.sh starts both ends and sets the variables.
+ * The module in a running Mendix app, against a running Epistola; test-app.sh starts both.
  * Every document is made twice: by the module and by Mendix' own Generate document activity.
  */
 import assert from 'node:assert/strict';
