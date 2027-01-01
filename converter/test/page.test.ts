@@ -60,6 +60,22 @@ describe('the page', () => {
     await page.getByText('Select the whole app folder').waitFor();
   });
 
+  it('shows the last choice, also when an earlier one takes longer', async () => {
+    await page.evaluate(() => {
+      const read = File.prototype.arrayBuffer;
+      File.prototype.arrayBuffer = async function () {
+        if (this.webkitRelativePath) await new Promise((resolve) => setTimeout(resolve, 1_000));
+        return read.call(this);
+      };
+    });
+    await page.setInputFiles('#folder', path.dirname(split));
+    await page.setInputFiles('#file', single);
+    await page.getByText('Mendix 10.24.0: 4 found').waitFor();
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    assert.equal(await page.getByText('Mendix 11.12.0').count(), 0);
+    assert.equal(await page.getByText('Mendix 10.24.0: 4 found').count(), 1);
+  });
+
   it('sends nothing, and cannot', async () => {
     assert.equal(errors.length, 0, errors.join('\n'));
     const outcome = await page.evaluate(() =>

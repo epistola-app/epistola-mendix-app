@@ -1,5 +1,7 @@
 import {
+  distinct,
   expression,
+  literal,
   textBlock,
   toKey,
   type Block,
@@ -13,6 +15,7 @@ import { members, type MendixApp, type MxElement, translate } from './app.ts';
 import { DataModel, shortName, type Field, type ObjectMapping, type Scope } from './data.ts';
 import { imageSize, imageType } from '../epistola/images.ts';
 import { issueList } from './issues.ts';
+import type { Issue } from '../epistola/issues.ts';
 import { shortPattern } from './formats.ts';
 import { PT_PER_PX, background, borders, cellStyle, documentStyle, hasBorders, inherit, px, textStyles, type TextStyle } from './styles.ts';
 import { contains, encode } from '../epistola/bytes.ts';
@@ -57,7 +60,23 @@ const languagesOf = (node: unknown, found = new Set<string>()): Set<string> => {
 export function convertDocument(app: MendixApp, document: { name: string; element: MxElement }): MendixDocument {
   const languages = app.languages.length ? app.languages : [...languagesOf(document.element)];
   const results = (languages.length ? languages : ['en_US']).map((language) => new Converter(app, document, language).run());
-  return { ...results[0]!, variants: results.flatMap((result) => result.variants) };
+  return { ...results[0]!, variants: results.flatMap((result) => result.variants), issues: merge(results) };
+}
+
+/** The issues of all languages. What is wrong in some of them only, says in which. */
+function merge(results: MendixDocument[]): Issue[] {
+  const where = new Map<string, { issue: Issue; languages: string[] }>();
+  for (const { issues, variants } of results) {
+    for (const issue of issues) {
+      const key = JSON.stringify([issue.kind, issue.subject]);
+      const found = where.get(key) ?? { issue, languages: [] };
+      found.languages.push(variants[0]!.language);
+      where.set(key, found);
+    }
+  }
+  return [...where.values()].map(({ issue, languages }) =>
+    languages.length === results.length ? issue : { ...issue, subject: `${issue.subject}, in ${languages.join(', ')}` },
+  );
 }
 
 class Converter {
@@ -68,6 +87,7 @@ class Converter {
   readonly #issues = issueList();
   readonly #data: DataModel;
   readonly #images = new Map<string, Image>();
+  readonly #imageKeys: Map<string, string>;
   readonly #texts: string[] = [];
 
   constructor(app: MendixApp, document: { name: string; element: MxElement }, language: string) {
@@ -76,6 +96,10 @@ class Converter {
     this.#doc = document.element;
     this.#language = language;
     this.#data = new DataModel(app, this.#issues, language);
+    // For the whole app, because its documents share one catalog.
+    const images = [...app.images.keys()];
+    const keys = distinct(images.map(toKey));
+    this.#imageKeys = new Map(images.map((id, i) => [id, keys[i]!]));
   }
 
   run(): MendixDocument {
@@ -225,7 +249,7 @@ class Converter {
     const tokens: Record<string, string> = {
       pageNumber: 'sys.pages.current',
       totalPageCount: 'sys.pages.total',
-      CurrentDateTime: `$formatDate(sys.render.time, "${now}")`,
+      CurrentDateTime: `$formatDate(sys.render.time, ${literal(now)})`,
     };
     return caption
       .split(/(\[%\w+%\]|\r?\n)/)
@@ -247,10 +271,12 @@ class Converter {
     // One such image makes Epistola refuse the whole document, so it is left out and reported.
     else if (type === 'image/svg+xml' && contains(content, encode('<text'))) this.#issues.add('svgText', widget.ImageId);
     else {
-      const key = toKey(widget.ImageId.replaceAll('.', '-'));
+      const key = this.#imageKeys.get(widget.ImageId)!;
       this.#images.set(key, { name: widget.ImageId, type, content });
       this.#issues.add('imageDescription', widget.ImageId);
-      const [ownWidth, ownHeight] = imageSize(content, type);
+      const size = imageSize(content, type);
+      if (!size && !(widget.Width && widget.Height)) this.#issues.add('imageSize', widget.ImageId);
+      const [ownWidth, ownHeight] = size ?? [120, 120];
       // 0 means "own size" in Mendix. An image never grows wider than the cell it stands in.
       const scale = widget.Height && !widget.Width ? widget.Height / ownHeight : widget.Width && !widget.Height ? widget.Width / ownWidth : 1;
       let width = (widget.Width || ownWidth * scale) * PT_PER_PX;
@@ -278,8 +304,7 @@ class Converter {
     const row: Scope = { ...target, path: itemAlias, loops: scope.loops + 1 };
     // The template sorts, so the fields to sort on have to be in the data as well.
     const order = members(widget.DbSortBar?.SortItems).map((item) => {
-      const { path } = this.#data.field({ ...row, path: '' }, item.AttributeRef, null, { sortOnly: true });
-      return `${item.SortOrder === 'Descending' ? '>' : '<'}${path}`;
+      return `${item.SortOrder === 'Descending' ? '>' : '<'}${this.#data.sortKey({ ...row, path: '' }, item.AttributeRef)}`;
     });
     const raw = `[${target.path}${order.length ? `^(${order.join(', ')})` : ''}]`;
     return { row, props: { expression: { raw, language: 'jsonata' }, itemAlias } };

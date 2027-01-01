@@ -1,3 +1,5 @@
+import { languageTag } from '../epistola/catalog.ts';
+
 /** Languages that write a comma between a date and a time. Browsers differ here from the locale data of Java. */
 const COMMA = /^(en|de|es|it|pt_PT|pl|nb|no|ro|bg|el|ru|uk|sl|is|ms|he|hi)/;
 
@@ -8,7 +10,7 @@ const COMMA = /^(en|de|es|it|pt_PT|pl|nb|no|ro|bg|el|ru|uk|sl|is|ms|he|hi)/;
  */
 export function shortPattern(language: string, show: 'date' | 'time' | 'dateTime'): string {
   if (show === 'dateTime') return shortPattern(language, 'date') + (COMMA.test(language) ? ', ' : ' ') + shortPattern(language, 'time');
-  const example = new Intl.DateTimeFormat(`${language.replace('_', '-')}-u-ca-gregory-nu-latn`, {
+  const example = new Intl.DateTimeFormat(`${languageTag(language)}-u-ca-gregory-nu-latn`, {
     [show === 'date' ? 'dateStyle' : 'timeStyle']: 'short',
     timeZone: 'UTC',
   }).formatToParts(new Date(Date.UTC(2027, 0, 5, 9, 5)));

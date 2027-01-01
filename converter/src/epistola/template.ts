@@ -72,6 +72,17 @@ export function toKey(name: string): string {
   return key.length < 3 ? `document-${key}`.replace(/-$/, '') : key;
 }
 
+/** The same keys, all different: what comes back gets a number. */
+export function distinct(keys: string[]): string[] {
+  const taken = new Set<string>();
+  return keys.map((own) => {
+    let key = own;
+    for (let n = 2; taken.has(key); n++) key = `${own}-${n}`;
+    taken.add(key);
+    return key;
+  });
+}
+
 const RESERVED = new Set(['and', 'or', 'in', 'true', 'false', 'null', 'function']);
 
 /** The path of a field inside `path`, as an expression understands it. */
@@ -79,6 +90,9 @@ export const fieldPath = (path: string, name: string): string => {
   const segment = /^[A-Za-z_]\w*$/.test(name) && !RESERVED.has(name) ? name : `\`${name}\``;
   return path ? `${path}.${segment}` : segment;
 };
+
+/** A fixed text as it stands in an expression, whatever it contains. */
+export const literal = (text: string): string => JSON.stringify(text);
 
 /** A value inside a text. */
 export const expression = (value: string) => ({ type: 'expression', attrs: { expression: value, isNew: false } });

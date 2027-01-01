@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { SUPPORT_URL, convertApp, releaseVersion } from './index.ts';
+import { SUPPORT_URL, convertApp, incomplete, releaseVersion } from './index.ts';
 import { readAppFile } from './mendix/node.ts';
 
 const USAGE = `Converts the old Document Templates of a Mendix app to Epistola. Changes nothing in the app.
@@ -27,6 +27,8 @@ const app = readAppFile(mpr);
 const name = values.catalog ?? path.basename(mpr, '.mpr');
 const { documents, mappings, catalog } = await convertApp(app, { key: name, name, version: values.version ?? releaseVersion() });
 console.log(`Mendix ${app.version}: ${documents.length} old Document Template(s).`);
+const warning = incomplete(app);
+if (warning) console.error(`\nWARNING: ${warning}`);
 for (const document of documents) {
   const fixes = document.issues.filter((issue) => issue.severity === 'fix').length;
   console.log(`\n${document.name}: ${fixes ? `${fixes} to fix` : 'converted'}`);

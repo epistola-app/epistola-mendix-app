@@ -1,4 +1,4 @@
-import { SUPPORT_URL, convertApp, readApp, releaseVersion, zip, type Bundle, type MendixApp } from '../src/index.ts';
+import { SUPPORT_URL, convertApp, incomplete, readApp, releaseVersion, zip, type Bundle, type MendixApp } from '../src/index.ts';
 
 const result = document.querySelector<HTMLElement>('#result')!;
 
@@ -35,8 +35,10 @@ function download(name: string, { catalog, mappings }: Bundle): void {
 function show(app: MendixApp, name: string, bundle: Bundle): void {
   const { documents } = bundle;
   const ready = documents.filter((d) => !d.issues.some((issue) => issue.severity === 'fix')).length;
+  const warning = incomplete(app);
+  if (warning) add(result, 'p', warning, 'error');
   if (!documents.length) {
-    add(result, 'p', `This Mendix ${app.version} app has no old Document Templates. You do not have to do anything.`);
+    if (!warning) add(result, 'p', `This Mendix ${app.version} app has no old Document Templates. You do not have to do anything.`);
     return;
   }
   add(result, 'p', `Mendix ${app.version}: ${documents.length} found, ${ready} converted without open points.`);
@@ -58,21 +60,26 @@ function show(app: MendixApp, name: string, bundle: Bundle): void {
   }
 }
 
+/** Which choice is the last one. An earlier app that takes longer must not replace its result. */
+let latest = 0;
+
 async function start(input: HTMLInputElement): Promise<void> {
   const files = [...(input.files ?? [])];
   if (!files.length) return;
+  input.value = ''; // so the same choice can be made again
+  const own = ++latest;
   result.replaceChildren();
   add(result, 'p', 'Reading the app…');
   try {
     const { app, name } = await read(files);
     const bundle = await convertApp(app, { key: name, name, version: releaseVersion() });
+    if (own !== latest) return;
     result.replaceChildren();
     show(app, name, bundle);
   } catch (error) {
+    if (own !== latest) return;
     result.replaceChildren();
     add(result, 'p', error instanceof Error ? error.message : 'The app could not be read.', 'error');
-  } finally {
-    input.value = ''; // so the same choice can be made again
   }
 }
 

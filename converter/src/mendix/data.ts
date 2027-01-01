@@ -1,4 +1,4 @@
-import { RICH_TEXT, fieldPath, type JsonSchema } from '../epistola/template.ts';
+import { RICH_TEXT, fieldPath, literal, type JsonSchema } from '../epistola/template.ts';
 import { shortPattern } from './formats.ts';
 import { members, type MendixApp, type MxElement, translate } from './app.ts';
 import type { MendixIssues } from './issues.ts';
@@ -65,6 +65,15 @@ const FIELD_TYPES: Record<string, FieldType> = {
 
 export const shortName = (qualified: string): string => qualified.slice(qualified.lastIndexOf('.') + 1);
 
+/** A name that nothing else in this object has: `name`, else `other`, else that with a number. */
+const freeName = (scope: Scope, name: string, other: string): string => {
+  const taken = (candidate: string) => candidate in scope.schema.properties;
+  if (!taken(name)) return name;
+  let result = other;
+  for (let n = 2; taken(result); n++) result = `${other}_${n}`;
+  return result;
+};
+
 /** Follows the domain model while the document is converted, and records the schema and the mapping. */
 export class DataModel {
   readonly schema: JsonSchema = { type: 'object', properties: {} };
@@ -104,13 +113,12 @@ export class DataModel {
     let mapping = scope.objects.find(same);
     if (!mapping) {
       const name = shortName(entity);
-      const taken = scope.objects.some((o) => o.field === name) || name in scope.schema.properties;
-      const field = taken ? `${name}_${association ? shortName(association) : 'input'}` : name;
+      const field = freeName(scope, name, `${name}_${association ? shortName(association) : 'input'}`);
       const objectSchema = { type: 'object', properties: {} };
       mapping = { field, entity, list, source: association ? 'association' : 'input', ...(association ? { association } : {}), attributes: [], objects: [] };
       scope.objects.push(mapping);
       scope.schema.properties[field] = list ? { type: 'array', items: objectSchema } : objectSchema;
-    } else if (list && !mapping.list) {
+    } else if (list !== mapping.list) {
       this.#issues.add('mixedCardinality', entity);
     }
     const schema = scope.schema.properties[mapping.field];
@@ -124,43 +132,65 @@ export class DataModel {
     };
   }
 
+  /** The expression to sort a list on, in the order of Mendix. */
+  sortKey(row: Scope, ref: MxElement): string {
+    const { path, type } = this.#add(row, ref, null, { sortOnly: true });
+    return type === 'boolean' ? `(${path} ? 1 : 0)` : path; // An expression sorts numbers and texts only.
+  }
+
   /** Adds a field and returns the expression that prints it the way Mendix does. */
-  field(scope: Scope, ref: MxElement, format: MxElement | null, options: { html?: boolean; sortOnly?: boolean } = {}): { path: string; expression: string } {
-    const target = this.follow(scope, ref.EntityRef, false);
-    const name = shortName(ref.Attribute);
-    const attribute = this.#app.attributes.get(ref.Attribute);
-    if (!attribute && !ref.Attribute.startsWith('System.')) this.#issues.add('attributeMissing', ref.Attribute);
-    const known = attribute?.type ?? (/date$/i.test(name) ? 'DateTime' : 'String');
-    const type: FieldType = options.html ? 'html' : (FIELD_TYPES[known] ?? 'text');
-    if (options.html) this.#issues.add('htmlField', ref.Attribute);
-
-    if (!target.attributes.some((a) => a.field === name)) target.attributes.push({ field: name, attribute: ref.Attribute, type });
-    const captions = attribute?.enumeration ? this.#app.enumerations.get(attribute.enumeration) : undefined;
-    target.schema.properties[name] ??= options.html
-      ? { $ref: RICH_TEXT }
-      : {
-          type: JSON_TYPES[type],
-          ...(type === 'dateTime' ? { format: 'date-time' } : {}),
-          ...(captions ? { description: `Caption of the value: ${captions.join(', ')}`.slice(0, 400) } : {}),
-        };
-
-    const path = fieldPath(target.path, name);
-    const dateFormat = this.#dateFormat(format);
-    const decimals: number = format?.DecimalPrecision ?? 2;
-    const grouping = Boolean(format?.GroupDigits);
-    this.fields.push({ path, type, dateFormat, decimals, grouping, sortOnly: options.sortOnly ?? false });
-
+  field(scope: Scope, ref: MxElement, format: MxElement | null, options: { html?: boolean } = {}): { path: string; expression: string } {
+    const { path, type, dateFormat, decimals, grouping } = this.#add(scope, ref, format, options);
     const integerPart = grouping ? '#,##0' : '0';
-    if (type === 'dateTime') return { path, expression: `$formatDate(${path}, "${dateFormat}")` };
+    if (type === 'dateTime') return { path, expression: `$formatDate(${path}, ${literal(dateFormat)})` };
     if (type === 'decimal') {
       return { path, expression: `$formatLocaleNumber(${path}, "${integerPart}${decimals ? `.${'0'.repeat(decimals)}` : ''}")` };
     }
     if (type === 'integer' && grouping) return { path, expression: `$formatLocaleNumber(${path}, "#,##0")` };
     if (type === 'boolean') {
       const [yes, no] = [this.#systemText('true', 'Yes'), this.#systemText('false', 'No')];
-      return { path, expression: `$exists(${path}) ? (${path} ? "${yes}" : "${no}") : ""` };
+      return { path, expression: `$exists(${path}) ? (${path} ? ${literal(yes)} : ${literal(no)}) : ""` };
     }
     return { path, expression: path };
+  }
+
+  #add(scope: Scope, ref: MxElement, format: MxElement | null, options: { html?: boolean; sortOnly?: boolean }): Field {
+    const target = this.follow(scope, ref.EntityRef, false);
+    const attribute = this.#app.attributes.get(ref.Attribute);
+    if (!attribute && !ref.Attribute.startsWith('System.')) this.#issues.add('attributeMissing', ref.Attribute);
+    const name = shortName(ref.Attribute);
+    const known = attribute?.type ?? (/date$/i.test(name) ? 'DateTime' : 'String');
+    const shown: FieldType = options.html ? 'html' : (FIELD_TYPES[known] ?? 'text');
+    // Mendix sorts on the name of a value, in every language the same. As text, the module sends that name.
+    const type = options.sortOnly && shown === 'enumeration' ? 'text' : shown;
+    if (options.html) this.#issues.add('htmlField', ref.Attribute);
+
+    // One attribute can be two fields: as plain and as formatted text, or as a caption and as what to sort on.
+    let mapped = target.attributes.find((a) => a.attribute === ref.Attribute && a.type === type);
+    if (!mapped) {
+      const suffix = type === 'html' ? 'html' : type === shown ? 'text' : 'name';
+      mapped = { field: freeName(target, name, `${name}_${suffix}`), attribute: ref.Attribute, type };
+      target.attributes.push(mapped);
+      const captions = type === 'enumeration' && attribute?.enumeration ? this.#app.enumerations.get(attribute.enumeration) : undefined;
+      target.schema.properties[mapped.field] =
+        type === 'html'
+          ? { $ref: RICH_TEXT }
+          : {
+              type: JSON_TYPES[type],
+              ...(type === 'dateTime' ? { format: 'date-time' } : {}),
+              ...(captions ? { description: `Caption of the value: ${captions.join(', ')}`.slice(0, 400) } : {}),
+            };
+    }
+    const field: Field = {
+      path: fieldPath(target.path, mapped.field),
+      type,
+      dateFormat: this.#dateFormat(format),
+      decimals: format?.DecimalPrecision ?? 2,
+      grouping: Boolean(format?.GroupDigits),
+      sortOnly: options.sortOnly ?? false,
+    };
+    this.fields.push(field);
+    return field;
   }
 
   #systemText(key: string, fallback: string): string {

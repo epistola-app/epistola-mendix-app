@@ -21,6 +21,8 @@ export interface MxAssociation {
 export interface MendixApp {
   version: string;
   storage: 'single file' | 'split files';
+  /** How many parts of the model were not in the app folder. Documents may be missing too, and nobody can say which. */
+  missingParts: number;
   documents: { name: string; element: MxElement }[];
   attributes: Map<string, MxAttribute>;
   associations: Map<string, MxAssociation>;
@@ -41,6 +43,12 @@ export interface AppFiles {
 }
 
 export class MissingUnitsError extends Error {}
+
+/** A warning when a part of the app folder was not there, else null. */
+export const incomplete = ({ missingParts }: MendixApp): string | null =>
+  missingParts
+    ? `${missingParts} ${missingParts === 1 ? 'part' : 'parts'} of this app could not be found, so documents may be missing here. Use a complete copy of the app folder.`
+    : null;
 
 /** Mendix lists start with a count marker, so only their objects are members. */
 export const members = (list: unknown): MxElement[] => (Array.isArray(list) ? list.filter((item) => item !== null && typeof item === 'object') : []);
@@ -108,6 +116,7 @@ export function readApp(files: AppFiles): MendixApp {
   const app: MendixApp = {
     version: String([...db.rows('_MetaData')][0]?._ProductVersion ?? 'unknown'),
     storage: split ? 'split files' : 'single file',
+    missingParts: split ? missing : 0,
     documents: [],
     attributes: new Map(),
     associations: new Map(),
@@ -156,6 +165,8 @@ export function readApp(files: AppFiles): MendixApp {
         );
         break;
       case 'DocumentTemplates$DocumentTemplate':
+        // The name becomes the name of a file. Mendix allows no other characters, so this is a damaged or a forged app.
+        if (!/^\w+\.\w+$/.test(name)) throw new Error(`The app file is damaged: it has a document with the name ${JSON.stringify(name)}.`);
         app.documents.push({ name, element: unit });
         break;
       case 'Microflows$Microflow':
