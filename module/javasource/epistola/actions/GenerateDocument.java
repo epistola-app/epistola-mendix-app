@@ -17,7 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Makes a PDF from a converted Document Template and stores it in Target. Java, because the data that it collects differs per document and follows from a mapping file.
+ * Makes a PDF from a converted Document Template, or from a letter that an administrator added, and stores it in Target. Java, because the data that it collects differs per document.
  */
 public class GenerateDocument extends UserAction<java.lang.Void>
 {

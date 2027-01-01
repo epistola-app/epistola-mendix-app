@@ -13,5 +13,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "test", "web", "scripts", "../module/test"]
+  "include": ["src", "test", "web", "scripts", "../module/test", "../module/test-app"]
 }

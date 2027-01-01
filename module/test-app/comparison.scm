@@ -1,4 +1,4 @@
-;; The home page, to try the module by hand: change a policy, press a button, and the PDF opens in a new tab. The language is
+;; A page to compare the module with Mendix by hand: change a policy, press a button, and the PDF opens in a new tab. The language is
 ;; that of the user, in the menu at the top right.
 (define (button document maker caption generate-step . style)
   (let ((microflow (symbol "ACT_" maker "_" document)))
@@ -19,12 +19,12 @@
        ,(button document "Mendix" "With Mendix itself" (generate-with-mendix document)))))
 
 (create-page! 'Policy
-  `(page Policy.Home (layout Atlas_Core.Atlas_TopBar) (title "Epistola for Mendix: test app")
+  `(page Policy.Comparison (layout Atlas_Core.Atlas_TopBar) (title "Compare with Mendix")
      (placeholder Main
-       (layout-grid homeGrid
+       (layout-grid comparisonGrid
          (layout-grid-row (layout-grid-column 12
-           (dynamic-text heading "Epistola for Mendix: test app" h2)
-           (dynamic-text introduction "A fictional insurer. Change the policy and press a button: the PDF opens in a new tab, in the language that you choose at the top right." paragraph)
+           (dynamic-text heading "Compare with Mendix" h2)
+           (dynamic-text introduction "Old Document Templates, converted. Change the policy and press a button: the PDF opens in a new tab, in the language that you choose at the top right." paragraph)
            (data-view policyView (microflow-source Policy.SUB_Policy_Create)
              (text-box policyNumber Policy.Policy.PolicyNumber "Policy number")
              (text-box totalPremium Policy.Policy.TotalPremium "Total premium")
@@ -35,5 +35,4 @@
                  ,(document-row "PolicySchedule" "Policy schedule")
                  ,(document-row "ClaimOverview" "Claim overview")
                  ,(document-row "RenewalLetter" "Renewal letter"))))))))))
-(set-home-page! 'Responsive 'Policy.Home)
-(set-menu-item-target! 'Responsive "Home" 'Policy.Home)
+(transform! 'Policy.Comparison (lambda (page) (with page 'url "comparison")))

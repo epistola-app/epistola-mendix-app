@@ -22,17 +22,22 @@
 2. **Newer versions.** The package imports into 11.18 without model errors. It was compiled and run in 11.12 only.
 3. **Associations between objects of one entity**, such as an employee and the manager. The connector goes from parent to
    child; whether the old templates did the same was not checked.
-4. **Mendix Cloud**, and an Epistola server behind a certificate that is not public.
-5. **A Studio Pro panel**: whether selecting a file works there, on Windows and macOS. The API is in beta.
-6. **How a module will carry an extension.** Today that takes an add-on module; Mendix deprecates those as of 11.18 and
+4. **Letters on more than one server.** Two servers may fetch the same PDF at once. By design that gives one document; it was tried
+   on one server only.
+5. **Mendix Cloud**, and an Epistola server behind a certificate that is not public.
+6. **A Studio Pro panel**: whether selecting a file works there, on Windows and macOS. The API is in beta.
+7. **How a module will carry an extension.** Today that takes an add-on module; Mendix deprecates those as of 11.18 and
    removes them in 13. The documentation names no replacement for extensions.
-7. **When the old templates disappear.** The documentation of Mendix says version 12, without a date. The check in Mendix
+8. **When the old templates disappear.** The documentation of Mendix says version 12, without a date. The check in Mendix
    CLI 0.9.0-beta says 11.24.
 
 ## Later
 
 - Conditional table rows, images from data and output as Word: limits of Epistola, not of the converter.
-- Mappings for new documents, made in Epistola instead of converted.
+- Letters: a preview in the app, what the employee typed back into the app, a task when a process cannot make its letter, a choice
+  between variants, and pages in Dutch and German ([`letters.md`](letters.md#not-yet)).
+- The app shares its data with Epistola as types, so that designers use them and nothing needs linking. Needs an Epistola newer
+  than 2.2 ([ADR 0010](adr/0010-letters-are-linked-in-the-app.md)).
 - Documents with more than one input of the same entity.
 - For the Marketplace: checksums. The list of components is in
   [`marketplace-licences.md`](marketplace-licences.md).

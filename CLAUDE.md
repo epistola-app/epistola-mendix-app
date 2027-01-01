@@ -16,7 +16,7 @@ what is not proven.
 - **The converter is free, and does not have to be perfect.** It should be honest: report what it cannot do and point to the
   support of Epistola. Do not add rules for rare cases, prices or limits.
 - **The converter runs in Node and in a browser.** Only `mendix/node.ts` and `cli.ts` may use Node modules. No dependencies at run time.
-- **No Mendix classes in `connector/`.** `module/javasource` implements `SourceObject`. The build copies the connector into
+- **No Mendix classes in `connector/`.** `module/javasource` implements `SourceObject` and `SourceEntity`. The build copies the connector into
   the module, so its package stays `epistola.connector`.
 - **Only permissive licences in the module**: MIT, BSD or Apache ([ADR 0007](docs/adr/0007-apache-2.md)). The one exception is
   Epistola's Java client, under the EUPL ([ADR 0009](docs/adr/0009-the-official-client.md)). Never copy its code to here: change
@@ -26,8 +26,8 @@ what is not proven.
 - **Never commit a real app.** `.mpr` files hold customers' models. Tests use the fictional app in `converter/test/demo-app.ts`.
 - **The mapping is a contract** between converter and connector. Raise `formatVersion` in both when it changes, and copy
   the new demo mappings to `connector/src/test/resources/epistola/`.
-- **The demo app exists twice**: `converter/test/demo-app.ts` and `module/test-app/`. Change both, except for the page: only
-  `module/test-app/` has one.
+- **The demo app exists twice**: `converter/test/demo-app.ts` and `module/test-app/`. Change both, except for pages and
+  letters: only `module/test-app/` has those.
 
 ## Commands
 

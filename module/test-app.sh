@@ -20,7 +20,7 @@ running() { # and on the port that we want
 
 outdated() { # whether anything that the app is built from has changed
   [ ! -f build/Insurer.tar ] ||
-    [ -n "$(find module.scm javasource scripts test-app toolbox ../connector/src/main ../LICENSE ../NOTICE -newer build/Insurer.tar)" ]
+    [ -n "$(find module.scm letters.scm javasource javascriptsource scripts test-app toolbox ../connector/src/main ../LICENSE ../NOTICE -newer build/Insurer.tar)" ]
 }
 
 wait_for() { # name, container, curl arguments...: until it answers with 200
@@ -49,7 +49,11 @@ start() {
   wait_for Epistola epistola-mendix-test_epistola_1 -H "Authorization: ApiKey $EPISTOLA_IMPORT_KEY" "$EPISTOLA_URL/api/tenants/demo/catalogs"
   rm -rf build/converted
   node ../converter/src/cli.ts build/Insurer/Insurer.mpr --out build/converted --catalog mendix-module-test >build/convert.log
-  node test/import-catalog.ts build/converted/catalog.zip
+  node test-app/letters.ts build/letters.zip
+  node test/import-catalog.ts build/converted/catalog.zip build/letters.zip
+  # Epistola's form only goes back to addresses that it knows. By hand: Settings, Applications, Form return addresses.
+  podman exec epistola-mendix-test_postgres_1 psql -q -U epistola -d epistola -c \
+    "update applications set allowed_return_urls = '{$TEST_APP_URL}' where tenant_key = 'demo'"
   if running; then
     podman exec "$APP" sh /module/scripts/in-container.sh new-mappings
   else

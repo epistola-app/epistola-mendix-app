@@ -25,6 +25,8 @@ services:
       SPRING_DATASOURCE_PASSWORD: epistola
       LOCAL_AUTH_ADMIN_PASSWORD: local-dev-admin # of admin@local
       LOCAL_AUTH_USER_PASSWORD: local-dev-user
+      # Where people complete a letter. Another name than that of the app, as in real life: browsers treat them as two sites.
+      EPISTOLA_GENERATION_INTERACTIVE_PUBLICBASEURL: http://localhost:${EPISTOLA_PORT:-4181}
       # Nothing to the outside.
       EPISTOLA_VERSIONCHECK_ENABLED: "false"
       EPISTOLA_SHARING_INSTALLATIONID: "false"

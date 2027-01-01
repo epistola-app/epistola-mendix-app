@@ -28,10 +28,10 @@
    (toolbox "Generate document with Epistola" "Epistola")))
 
 (set-documentation! 'Epistola.GenerateDocument
- "Makes a PDF from a converted Document Template and stores it in Target. Java, because the data that it collects differs per document and follows from a mapping file.")
+ "Makes a PDF from a converted Document Template, or from a letter that an administrator added, and stores it in Target. Java, because the data that it collects differs per document.")
 
 (define descriptions
- '((Document "Full name of the old Document Template, such as 'Sales.Invoice'." #t)
+ '((Document "Full name of the old Document Template, such as 'Sales.Invoice', or the name of a letter in microflows, such as 'welcome-letter'." #t)
    (InputObject "The object that the document is about. Leave empty if the document needs none." #f)
    (SecondInputObject "A second object, of another entity, for a document with two data views at the top." #f)
    (InputList "The objects of a document that has a list at the top." #f)

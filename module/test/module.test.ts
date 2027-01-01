@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, it } from 'node:test';
+import { after, describe, it } from 'node:test';
 
 const APP = process.env.TEST_APP_URL ?? 'http://127.0.0.1:4180';
 const OUT = path.join(import.meta.dirname, '..', 'build', 'documents');
@@ -69,6 +69,8 @@ const words = (text: string) =>
 
 // Nearly all time goes to waiting: Epistola starts new work every five seconds, and then makes many documents at once.
 describe('the module', { concurrency: true }, () => {
+  after(() => fetch(`${APP}/test/signOut`)); // Without a licence, Mendix lets only a few sign in at once.
+
   it('carries its licence and those of its libraries', () => {
     const unzip = (...options: string[]) => execFileSync('unzip', options, { encoding: 'utf8' });
     const file = path.join(import.meta.dirname, '..', 'build', 'package', 'Epistola.mpk');
@@ -121,6 +123,27 @@ describe('the module', { concurrency: true }, () => {
       const text = await print('Epistola_EmptyPolicy');
       inOrder(text, 'Polisblad', 'Verzekeringnemer', 'Totale premie');
       assert.doesNotMatch(text, /null|undefined|NaN/);
+    });
+  });
+
+  describe('the letters', { concurrency: true }, () => {
+    it('makes a letter in a process, with the date that the user sees', async () => {
+      const text = await print('Letter_Welcome', { user: ENGLISH });
+      inOrder(text, 'Welcome', 'Dear Sanne de Vries', 'Your policy 2027-0042 starts on 04-01-2027.');
+      inOrder(await print('Letter_Welcome', { user: TOKYO }), 'starts on 05-01-2027.');
+    });
+
+    it('makes a letter without a user', async () => {
+      inOrder(await print('Letter_Welcome', {}), 'Dear Sanne de Vries');
+    });
+
+    it('names what the app does not know', async () => {
+      assert.match(await refusal('Letter_Incomplete'), /customer/);
+    });
+
+    it('says which letter is missing, or what it is about', async () => {
+      assert.match(await refusal('Letter_Unknown'), /There is no letter unknown-letter/);
+      assert.match(await refusal('Letter_WrongObject'), /welcome-letter needs an object that it is about/);
     });
   });
 

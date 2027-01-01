@@ -8,12 +8,13 @@
                         (Frequency Enumeration Policy.Frequency) (AutoRenew Boolean) (Remarks String unlimited)))
     (Coverage (attributes (Name String 200) (InsuredAmount Decimal) (Premium Decimal) (SortOrder Integer)))
     (BusinessCustomer (attributes (RegistrationNumber String 20)) (generalization Policy.Customer))
-    (PolicyDocument (attributes) (generalization System.FileDocument))
+    (PolicyDocument (attributes) (generalization Epistola.Document))
     (Claim (attributes (ClaimNumber String 20) (ReportedOn DateTime) (Amount Decimal))))
    (associations
     (Policy_Customer Policy.Policy Policy.Customer)
     (Coverage_Policy Policy.Coverage Policy.Policy)
-    (Claim_Policy Policy.Claim Policy.Policy))
+    (Claim_Policy Policy.Claim Policy.Policy)
+    (PolicyDocument_Policy Policy.PolicyDocument Policy.Policy))
    (enumerations
     (Frequency (Monthly "per month") (Yearly "per year")))))
 (create-image-collection! 'Policy

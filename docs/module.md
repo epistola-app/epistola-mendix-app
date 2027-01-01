@@ -1,4 +1,6 @@
-# The Epistola module
+# Converted documents
+
+This page is about Document Templates that an app has already. For new letters, see [`letters.md`](letters.md).
 
 One Java action, *Generate document with Epistola*. It takes the place of Mendix' own *Generate document* activity: you
 give it the objects, and it fills a file document with a PDF.
