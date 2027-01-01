@@ -22,7 +22,9 @@ final class FakeEntity implements SourceEntity {
     /** From many objects of this entity to one of the other, as Mendix draws it. */
     FakeEntity belongsTo(String association, FakeEntity one) {
         associations.add(new Association(association, one, false));
-        one.associations.add(new Association(association, this, true));
+        if (one != this) { // Mendix follows one between objects of the same entity in this direction only.
+            one.associations.add(new Association(association, this, true));
+        }
         return this;
     }
 

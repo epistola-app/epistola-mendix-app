@@ -54,7 +54,9 @@ class ChangelogTest(unittest.TestCase):
 
     def test_shipped_code_needs_a_new_fragment(self):
         self.assertEqual(["connector/src/main/java/A.java"], changelog.missing_entry(["connector/src/main/java/A.java", "README.md"], []))
-        self.assertEqual([], changelog.missing_entry(["README.md", "connector/src/test/java/ATest.java"], []))
+        for name in ["converter/web/main.ts", "module/letters.scm", "module/javascriptsource/epistola/actions/A.js", "module/themesource/epistola/web/main.scss"]:
+            self.assertEqual([name], changelog.missing_entry([name], []))
+        self.assertEqual([], changelog.missing_entry(["README.md", "connector/src/test/java/ATest.java", "module/test-app/letters.scm"], []))
         self.assertEqual([], changelog.missing_entry(["connector/src/main/java/A.java"], ["changelog/unreleased/20260101000000-a.md"]))
         self.assertEqual([], changelog.missing_entry(["module/module.scm", "CHANGELOG.md"], []))
 

@@ -1,0 +1,225 @@
+// The pages of the module. Colours and sizes come from the theme of the app, so the pages look like the rest of it.
+
+.epistola-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+
+  > :first-child {
+    flex: 1 1 360px;
+    max-width: 720px;
+  }
+
+  h1 {
+    margin: 0;
+  }
+
+  p {
+    margin: 4px 0 0;
+  }
+}
+
+.epistola-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.epistola-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  .btn {
+    margin: 0;
+  }
+}
+
+.epistola-back.btn {
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link-color);
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.epistola-status {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--gray-200);
+  color: var(--gray-800, inherit);
+  font-size: var(--font-size-small, 12px);
+  font-weight: var(--font-weight-semibold, 600);
+  line-height: 20px;
+  white-space: nowrap;
+
+  &.is-good {
+    background: color-mix(in srgb, var(--brand-success) 16%, transparent);
+    color: color-mix(in srgb, var(--brand-success) 45%, var(--color-contrast, #000));
+  }
+
+  &.is-waiting {
+    background: color-mix(in srgb, var(--brand-warning) 22%, transparent);
+    color: color-mix(in srgb, var(--brand-warning) 45%, var(--color-contrast, #000));
+  }
+
+  &.is-bad {
+    background: color-mix(in srgb, var(--brand-danger) 14%, transparent);
+    color: color-mix(in srgb, var(--brand-danger) 65%, var(--color-contrast, #000));
+  }
+
+  &.is-busy {
+    background: color-mix(in srgb, var(--brand-primary) 14%, transparent);
+    color: color-mix(in srgb, var(--brand-primary) 75%, var(--color-contrast, #000));
+  }
+}
+
+// A list of cards.
+.epistola-list.mx-listview {
+  padding: 0;
+
+  > ul {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+
+    > li {
+      padding: 16px 20px;
+      border: 1px solid var(--border-color-default);
+      border-radius: var(--border-radius-default, 8px);
+      background: var(--bg-color-secondary);
+    }
+  }
+
+  h4,
+  p {
+    margin: 0;
+  }
+
+  .mx-listview-empty {
+    color: var(--gray-700);
+  }
+}
+
+.epistola-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+
+  > :first-child {
+    flex: 1 1 320px;
+    min-width: 0;
+  }
+}
+
+.epistola-quiet {
+  color: var(--gray-700);
+}
+
+.epistola-panel {
+  padding: 20px 24px;
+  border: 1px solid var(--border-color-default);
+  border-radius: var(--border-radius-default, 8px);
+  background: var(--bg-color-secondary);
+
+  + .epistola-panel {
+    margin-top: 16px;
+  }
+
+  > h3,
+  > h4 {
+    margin: 0 0 4px;
+  }
+}
+
+// The fields of a letter: what the template asks for, and next to it what the app gives.
+.epistola-fields.mx-listview {
+  padding: 0;
+  margin-top: 16px;
+
+  > ul > li {
+    padding: 10px 0;
+    border: 0;
+    border-top: 1px solid var(--border-color-default);
+    background: none;
+  }
+
+  .form-group {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: center;
+    gap: 4px 16px;
+    margin: 0;
+
+    &::before,
+    &::after {
+      display: none;
+    }
+
+    > * {
+      width: auto;
+      max-width: none;
+      padding: 0;
+      margin: 0;
+    }
+  }
+
+  .epistola-required .control-label::after {
+    content: " *";
+    color: var(--brand-danger);
+  }
+
+  @media (max-width: 575px) {
+    .form-group {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+
+.epistola-facts {
+  p {
+    margin: 0 0 12px;
+  }
+
+  .epistola-quiet {
+    margin-bottom: 0;
+    font-size: var(--font-size-small, 12px);
+  }
+}
+
+// An employee chooses a letter: the whole card is the button.
+.epistola-choices.mx-listview > ul > li {
+  padding: 0;
+
+  .btn {
+    width: 100%;
+    margin: 0;
+    padding: 14px 20px;
+    border: 0;
+    background: none;
+    font-weight: var(--font-weight-semibold, 600);
+    text-align: left;
+    white-space: normal;
+  }
+
+  .epistola-quiet {
+    padding: 0 20px 14px;
+    margin-top: -6px;
+  }
+
+  &:hover,
+  &:focus-within {
+    border-color: var(--brand-primary);
+  }
+}

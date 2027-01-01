@@ -7,7 +7,7 @@
 (add-domain!
  '(domain Epistola
    (entities
-    (Letter (attributes (Name String 200) (Key String 200) (Registry String 200) (Namespace String 200) (Catalog String 200)
+    (Letter (attributes (Name String 200) (Description String unlimited) (Key String 200) (Registry String 200) (Namespace String 200) (Catalog String 200)
                         (Template String 200) (Offered Boolean (default "false")) (Summary String unlimited)))
     (LetterField (attributes (Path String unlimited) (Label String unlimited) (FieldType String 20) (Required Boolean (default "false"))
                              (ByHand Boolean (default "false")) (Position Integer)))
@@ -16,7 +16,7 @@
     (TemplateOption (attributes (Registry String 200) (Namespace String 200) (Catalog String 200) (Template String 200)
                                 (Name String 200) (Description String unlimited)) (persistable #f))
     (Document (attributes (LetterName String 200) (Status Enumeration Epistola.DocumentStatus (default "Started"))
-                          (RequestId String 36) (Problem String unlimited))
+                          (RequestId String 36) (Problem String unlimited) (CheckedAt DateTime))
               (generalization System.FileDocument)))
    (associations
     (Letter_Subject Epistola.Letter Epistola.Subject)
@@ -27,6 +27,14 @@
     (DocumentStatus Started (Waiting "To be completed") (Busy "Being made") Done Cancelled Failed))))
 (change-association! 'Epistola.LetterField_Letter '(child-delete-behavior delete-me-and-references))
 (change-association! 'Epistola.Source_Subject '(child-delete-behavior delete-me-and-references))
+
+;; Microflows name a letter by its key. GenerateDocument takes a name with a dot for that of a Document Template.
+(create-regular-expression! 'Epistola 'WithoutDot "[^.]+")
+(add-validation-rule! 'Epistola.Letter 'Name 'required "Give the letter a name.")
+(add-validation-rule! 'Epistola.Letter 'Key 'required "Give the letter a name for microflows.")
+(add-validation-rule! 'Epistola.Letter 'Key '(regex Epistola.WithoutDot) "Leave out the dot: names with a dot are for Document Templates.")
+(add-validation-rule! 'Epistola.Letter 'Key 'unique "Another letter has this name already, so microflows could not tell them apart.")
+(add-validation-rule! 'Epistola.Subject 'Entity 'unique "This subject is there already.")
 
 (document! 'Letter "A template of Epistola, linked to the data of this app.")
 (document! 'LetterField "A field that the template asks for. Without a source, the employee fills it in.")
@@ -42,6 +50,7 @@
 
 (action! 'RefreshSubjects '() 'Void "Brings the subjects and their sources up to date with the domain model of the app.")
 (action! 'GetTemplates '() '(List Epistola.TemplateOption) "All templates in Epistola that the API key may use.")
+(action! 'CreateLetter '((Option (Object Epistola.TemplateOption))) '(Object Epistola.Letter) "A letter with a template, which an administrator can then link to the app.")
 (action! 'RefreshLetter '((Letter (Object Epistola.Letter))) 'Void
  "Brings the fields of a letter up to date with its template, and links those with the same name as something in the app. Links that were made by hand stay.")
 (action! 'GetSources '((Field (Object Epistola.LetterField))) '(List Epistola.Source) "What can fill a field: the right type, and for an item of a list, something of that list.")
@@ -78,76 +87,138 @@
   '(1 java-action Epistola.GetSources (Field "$Field") (result Sources))
   '(2 end "$Sources"))
 
-(flow! 'microflow 'ACT_Letter_ChangeSubject '(parameter Letter Epistola.Letter)
-  '(1 commit Letter)
-  '(2 java-action Epistola.RefreshLetter (Letter "$Letter") (on-error custom 5))
-  '(3 commit Letter (refresh))
-  '(4 end)
-  '(5 log error "'Epistola'" "The fields of {1} could not be read: {2}" "$Letter/Name" "$latestError/Message")
-  '(6 show-message error "The fields of this letter could not be read. {1}" "$latestError/Message")
-  '(7 end))
+(flow! 'microflow 'SUB_Letter_Refresh '(parameter Letter Epistola.Letter)
+  ;; Without rolling back: what the administrator just chose, stays.
+  '(1 java-action Epistola.RefreshLetter (Letter "$Letter") (on-error custom-without-roll-back 4))
+  '(2 commit Letter (refresh))
+  '(3 end)
+  '(4 log error "'Epistola'" "The fields of {1} could not be read: {2}" "$Letter/Name" "$latestError/Message")
+  '(5 show-message error "The fields of this letter could not be read. {1}" "$latestError/Message")
+  '(6 end))
 (flow! 'microflow 'ACT_LetterField_Save '(parameter Field Epistola.LetterField)
   '(1 change Field (set Epistola.LetterField.ByHand "true") (commit))
   '(2 retrieve Letter (over Field Epistola.LetterField_Letter))
-  '(3 call Epistola.ACT_Letter_ChangeSubject (Letter "$Letter")))
+  '(3 call Epistola.SUB_Letter_Refresh (Letter "$Letter")))
+(flow! 'microflow 'ACT_Letter_Save '(parameter Letter Epistola.Letter)
+  '(1 commit Letter)
+  '(2 call Epistola.SUB_Letter_Refresh (Letter "$Letter")) ; It may be about something else now.
+  '(3 close-page))
+(flow! 'microflow 'ACT_Letter_Offer '(parameter Letter Epistola.Letter)
+  '(1 decision "$Letter/Epistola.Letter_Subject != empty" (true 2) (false 4) (caption "About something?"))
+  '(2 change Letter (set Epistola.Letter.Offered "true") (commit) (refresh))
+  '(3 end)
+  '(4 show-message warning "First choose what this letter is about. Without that, nobody would find it.")
+  '(5 end))
+(flow! 'microflow 'ACT_Letter_Withdraw '(parameter Letter Epistola.Letter)
+  '(1 change Letter (set Epistola.Letter.Offered "false") (commit) (refresh)))
 
 (define (in-grid name . widgets) `(layout-grid ,name (layout-grid-row (layout-grid-column 12 ,@widgets))))
 
+(define (words text) `(Texts$Text (translations (Texts$Translation (languageCode "en_US") (text ,text)))))
+(define (ask-first! button question proceed)
+  (transform! button
+    (lambda (widget)
+      (let* ((action (property widget 'action)) (settings (property action 'microflowSettings)))
+        (with widget 'action
+          (with action 'microflowSettings
+            (with settings 'confirmationInfo
+              `(Pages$ConfirmationInfo (question ,(words question)) (proceedButtonCaption ,(words proceed)) (cancelButtonCaption ,(words "Cancel"))))))))))
+
+;; Every choice on this page is saved at once; only what has a Save button waits for it.
 (create-page! 'Epistola
   `(page Epistola.Letter_Edit (layout Atlas_Core.Atlas_TopBar) (parameter Letter Epistola.Letter) (title "Letter")
      (placeholder Main
        ,(in-grid 'letterGrid
+         '(action-button backToLetters "Letters" (show-page-action Epistola.Letter_Overview) (class "epistola-back"))
          '(data-view letterView (parameter-source Letter Epistola.Letter)
-           (dynamic-text letterHeading "{1}" Epistola.Letter.Name h2)
-           (text-box letterName Epistola.Letter.Name "Name")
-           (combo-box letterSubject Epistola.Letter_Subject Epistola.Subject.Label (label "Is about"))
-           (check-box letterOffered Epistola.Letter.Offered "Employees can choose this letter")
-           (text-box letterKey Epistola.Letter.Key "Name in microflows")
-           (dynamic-text fieldsHeading "Where the letter gets its data" h3)
-           (dynamic-text fieldsSummary "{1}" Epistola.Letter.Summary paragraph)
-           (list-view letterFields (microflow-source Epistola.DS_LetterField_ByLetter (Letter (page-parameter Letter)))
-             (combo-box fieldSource Epistola.LetterField_Source Epistola.Source.Label))
-           footer
-           (action-button saveLetter "Save" (microflow-action Epistola.ACT_Letter_Save (Letter (page-parameter Letter))) primary)
-           (action-button cancelLetter "Cancel" (cancel-action)))))))
-(flow! 'microflow 'ACT_Letter_Save '(parameter Letter Epistola.Letter)
-  '(1 commit Letter (refresh))
-  '(2 close-page))
+           (container letterHeader
+             (container letterTitle
+               (container letterNameAndStatus
+                 (dynamic-text letterHeading "{1}" Epistola.Letter.Name h1)
+                 (dynamic-text letterOffered "Employees can choose it" (class "epistola-status is-good"))
+                 (dynamic-text letterNotOffered "Not offered yet" (class "epistola-status"))
+                 (class "epistola-title"))
+               (dynamic-text letterSummary "{1}" Epistola.Letter.Summary paragraph (class "epistola-quiet")))
+             (container letterActions
+               (action-button offerLetter "Offer to employees" (microflow-action Epistola.ACT_Letter_Offer (Letter (page-parameter Letter))) primary)
+               (action-button withdrawLetter "Stop offering" (microflow-action Epistola.ACT_Letter_Withdraw (Letter (page-parameter Letter))))
+               (class "epistola-actions"))
+             (class "epistola-header"))
+           (layout-grid letterColumns (layout-grid-row
+             (layout-grid-column 8
+               (container fieldsPanel
+                 (dynamic-text fieldsHeading "Where the letter gets its data" h3)
+                 (dynamic-text fieldsIntroduction "On the left what the template asks for, on the right what this app fills in. Your choices are saved at once. The letter cannot do without what is marked *." paragraph (class "epistola-quiet"))
+                 (list-view letterFields (microflow-source Epistola.DS_LetterField_ByLetter (Letter (page-parameter Letter)))
+                   (combo-box fieldSource Epistola.LetterField_Source Epistola.Source.Label) (class "epistola-fields"))
+                 (class "epistola-panel")))
+             (layout-grid-column 4
+               (container detailsPanel
+                 (dynamic-text detailsHeading "About this letter" h3)
+                 (container details
+                   (dynamic-text subjectLabel "Is about" paragraph (class "epistola-quiet"))
+                   (data-view letterSubjectView (association-source Epistola.Letter_Subject Epistola.Subject)
+                     (dynamic-text subjectName "{1}" Epistola.Subject.Label paragraph))
+                   (dynamic-text keyLabel "Name in microflows" paragraph (class "epistola-quiet"))
+                   (dynamic-text keyText "{1}" Epistola.Letter.Key paragraph)
+                   (dynamic-text templateLabel "Template in Epistola" paragraph (class "epistola-quiet"))
+                   (dynamic-text templateText "{1} / {2}" Epistola.Letter.Catalog Epistola.Letter.Template paragraph)
+                   (class "epistola-facts"))
+                 (action-button changeDetails "Change" (show-page-action Epistola.Letter_Details (Letter (page-parameter Letter))))
+                 (class "epistola-panel"))))))))))
+(set-widget! (widget 'Epistola.Letter_Edit 'letterSubjectView) (list 'noEntityMessage (words "Nothing yet")))
+(set-widget! (widget 'Epistola.Letter_Edit 'letterOffered) '(visible-when Epistola.Letter.Offered true))
+(set-widget! (widget 'Epistola.Letter_Edit 'letterNotOffered) '(visible-when Epistola.Letter.Offered false))
+(set-widget! (widget 'Epistola.Letter_Edit 'offerLetter) '(visible-when Epistola.Letter.Offered false))
+(set-widget! (widget 'Epistola.Letter_Edit 'withdrawLetter) '(visible-when Epistola.Letter.Offered true))
 (define source-choice (widget 'Epistola.Letter_Edit 'fieldSource))
 (set-widget! (widget 'Epistola.Letter_Edit 'letterFields) '(editable #t) '(pageSize 500))
-(set-widget! source-choice (list 'label "{1}" 'Epistola.LetterField.Label))
+(set-widget! source-choice (list 'label "{1}" 'Epistola.LetterField.Label)
+  '(dynamicClasses "if $currentObject/Required then 'epistola-required' else ''"))
 (set-widget-value! source-choice "optionsSourceAssociationDataSource" (microflow-source 'Epistola.DS_Source_ByField '(Field (list-row letterFields))))
 (set-widget-value! source-choice "emptyOptionText" "Filled in by the employee")
 (set-widget-value! source-choice "onChangeEvent" (microflow-action 'Epistola.ACT_LetterField_Save '(Field (list-row letterFields))))
-(set-widget-value! (widget 'Epistola.Letter_Edit 'letterSubject) "onChangeEvent"
-  (microflow-action 'Epistola.ACT_Letter_ChangeSubject '(Letter (page-parameter Letter))))
+
+(create-page! 'Epistola
+  `(page Epistola.Letter_Details (layout Atlas_Core.PopupLayout) (parameter Letter Epistola.Letter) (title "About this letter")
+     (placeholder Main
+       ,(in-grid 'detailsGrid
+         '(data-view detailsView (parameter-source Letter Epistola.Letter)
+           (text-box letterName Epistola.Letter.Name "Name")
+           (text-area letterDescription Epistola.Letter.Description "When to use it")
+           (combo-box letterSubject Epistola.Letter_Subject Epistola.Subject.Label (label "Is about"))
+           (text-box letterKey Epistola.Letter.Key "Name in microflows")
+           footer
+           (action-button saveLetter "Save" (microflow-action Epistola.ACT_Letter_Save (Letter (page-parameter Letter))) primary)
+           (action-button cancelLetter "Cancel" (cancel-action)))))))
 
 (flow! 'microflow 'ACT_Letter_Create '(parameter Template Epistola.TemplateOption)
-  '(1 retrieve Subjects (from Epistola.Subject))
-  '(2 aggregate Count Count Subjects)
-  '(3 head OnlySubject Subjects)
-  '(4 create Letter Epistola.Letter
-      (set Epistola.Letter.Name "$Template/Name") (set Epistola.Letter.Key "$Template/Template")
-      (set Epistola.Letter.Registry "$Template/Registry") (set Epistola.Letter.Namespace "$Template/Namespace")
-      (set Epistola.Letter.Catalog "$Template/Catalog") (set Epistola.Letter.Template "$Template/Template")
-      (set Epistola.Letter_Subject "if $Count = 1 then $OnlySubject else empty") (commit))
-  '(5 call Epistola.ACT_Letter_ChangeSubject (Letter "$Letter"))
-  '(6 close-page)
-  '(7 show-page Epistola.Letter_Edit (Letter "$Letter")))
+  '(1 java-action Epistola.CreateLetter (Option "$Template") (result Letter))
+  '(2 call Epistola.SUB_Letter_Refresh (Letter "$Letter"))
+  '(3 close-page)
+  '(4 show-page Epistola.Letter_Edit (Letter "$Letter"))
+  '(5 decision "$Letter/Epistola.Letter_Subject = empty" (true 6) (false 7) (caption "About what?"))
+  '(6 show-page Epistola.Letter_Details (Letter "$Letter") (goto 7))
+  '(7 end))
 
 (create-page! 'Epistola
   `(page Epistola.TemplateOption_Select (layout Atlas_Core.PopupLayout) (title "Add a letter")
      (placeholder Main
        ,(in-grid 'templateGrid
+         '(dynamic-text templateIntroduction "Choose a template that somebody designed in Epistola." paragraph (class "epistola-quiet"))
          '(list-view templates (microflow-source Epistola.DS_TemplateOption_All)
-           (dynamic-text templateName "{1}" Epistola.TemplateOption.Name h4)
-           (dynamic-text templateDescription "{1}" Epistola.TemplateOption.Description paragraph)
-           (action-button chooseTemplate "Choose" (microflow-action Epistola.ACT_Letter_Create (Template (list-row templates))) primary))))))
+           (container templateRow
+             (container templateText
+               (dynamic-text templateName "{1}" Epistola.TemplateOption.Name h4)
+               (dynamic-text templateDescription "{1}" Epistola.TemplateOption.Description paragraph (class "epistola-quiet")))
+             (action-button chooseTemplate "Choose" (microflow-action Epistola.ACT_Letter_Create (Template (list-row templates))))
+             (class "epistola-row"))
+           (class "epistola-list"))))))
 (set-widget! (widget 'Epistola.TemplateOption_Select 'templates) '(pageSize 500))
 
 ;; The template may have a new version, with other fields.
 (flow! 'microflow 'ACT_Letter_Edit '(parameter Letter Epistola.Letter)
-  '(1 call Epistola.ACT_Letter_ChangeSubject (Letter "$Letter"))
+  '(1 call Epistola.SUB_Letter_Refresh (Letter "$Letter"))
   '(2 show-page Epistola.Letter_Edit (Letter "$Letter")))
 (flow! 'microflow 'ACT_Letter_Delete '(parameter Letter Epistola.Letter)
   '(1 delete Letter (refresh)))
@@ -155,25 +226,33 @@
   `(page Epistola.Letter_Overview (layout Atlas_Core.Atlas_TopBar) (title "Letters")
      (placeholder Main
        ,(in-grid 'overviewGrid
-         '(dynamic-text overviewHeading "Letters" h2)
-         '(dynamic-text overviewIntroduction "Choose a template that somebody designed in Epistola, and say where it gets its data. Employees can then use it at once." paragraph)
-         '(action-button addLetter "Add a letter" (show-page-action Epistola.TemplateOption_Select) primary)
+         '(container overviewHeader
+           (container overviewTitle
+             (dynamic-text overviewHeading "Letters" h1)
+             (dynamic-text overviewIntroduction "Choose a template that somebody designed in Epistola, and say where it gets its data. Employees can then use it at once." paragraph (class "epistola-quiet")))
+           (container overviewActions
+             (action-button addLetter "Add a letter" (show-page-action Epistola.TemplateOption_Select) primary)
+             (class "epistola-actions"))
+           (class "epistola-header"))
          '(list-view letters (microflow-source Epistola.DS_Letter_All)
-           (dynamic-text overviewName "{1}" Epistola.Letter.Name h4)
-           (dynamic-text overviewSummary "{1}" Epistola.Letter.Summary paragraph)
-           (action-button editLetter "Edit" (microflow-action Epistola.ACT_Letter_Edit (Letter (list-row letters))))
-           (action-button deleteLetter "Delete" (microflow-action Epistola.ACT_Letter_Delete (Letter (list-row letters))) danger))))))
+           (container letterRow
+             (container letterText
+               (container letterTitle
+                 (dynamic-text overviewName "{1}" Epistola.Letter.Name h4)
+                 (dynamic-text overviewOffered "Employees can choose it" (class "epistola-status is-good"))
+                 (dynamic-text overviewNotOffered "Not offered" (class "epistola-status"))
+                 (class "epistola-title"))
+               (dynamic-text overviewSummary "{1}" Epistola.Letter.Summary paragraph (class "epistola-quiet")))
+             (container letterActions
+               (action-button editLetter "Edit" (microflow-action Epistola.ACT_Letter_Edit (Letter (list-row letters))))
+               (action-button deleteLetter "Delete" (microflow-action Epistola.ACT_Letter_Delete (Letter (list-row letters))))
+               (class "epistola-actions"))
+             (class "epistola-row"))
+           (class "epistola-list"))))))
 (set-widget! (widget 'Epistola.Letter_Overview 'letters) '(pageSize 500))
-(define (words text) `(Texts$Text (translations (Texts$Translation (languageCode "en_US") (text ,text)))))
-(transform! (widget 'Epistola.Letter_Overview 'deleteLetter)
-  (lambda (button)
-    (with button 'action
-      `(Pages$MicroflowClientAction (microflowSettings
-         (Pages$MicroflowSettings (microflow Epistola.ACT_Letter_Delete)
-           (parameterMappings (Pages$MicroflowParameterMapping (parameter Epistola.ACT_Letter_Delete.Letter) (variable (Pages$PageVariable (widget "letters")))))
-           (confirmationInfo
-             (Pages$ConfirmationInfo (question ,(words "Delete this letter? Documents that were made with it stay."))
-               (proceedButtonCaption ,(words "Delete")) (cancelButtonCaption ,(words "Cancel"))))))))))
+(set-widget! (widget 'Epistola.Letter_Overview 'overviewOffered) '(visible-when Epistola.Letter.Offered true))
+(set-widget! (widget 'Epistola.Letter_Overview 'overviewNotOffered) '(visible-when Epistola.Letter.Offered false))
+(ask-first! (widget 'Epistola.Letter_Overview 'deleteLetter) "Delete this letter? Documents that were made with it stay." "Delete")
 
 ;; The employee: choose a letter, complete it in Epistola, and come back to the same page.
 (flow! 'microflow 'DS_Letter_ByDocument '(parameter Document Epistola.Document) '(returns (list Epistola.Letter))
@@ -208,16 +287,23 @@
   `(page Epistola.Document_New (layout Atlas_Core.PopupLayout) (parameter Document Epistola.Document) (title "New letter")
      (placeholder Main
        ,(in-grid 'choiceGrid
-         '(dynamic-text choiceIntroduction "Choose a letter. You can complete and check it before it is made." paragraph)
+         '(dynamic-text choiceIntroduction "Choose a letter. You can complete and check it before it is made." paragraph (class "epistola-quiet"))
          '(list-view choices (microflow-source Epistola.DS_Letter_ByDocument (Document (page-parameter Document)))
            (action-button chooseLetter "Choose"
-             (nanoflow-action Epistola.ACT_Document_Start (Letter (list-row choices)) (Document (page-parameter Document)))))))))
+             (nanoflow-action Epistola.ACT_Document_Start (Letter (list-row choices)) (Document (page-parameter Document))))
+           (dynamic-text choiceDescription "{1}" Epistola.Letter.Description paragraph (class "epistola-quiet"))
+           (class "epistola-list epistola-choices"))))))
 (set-widget! (widget 'Epistola.Document_New 'choices) '(pageSize 500))
 (set-widget! (widget 'Epistola.Document_New 'chooseLetter) '(caption "{1}" Epistola.Letter.Name))
+(set-widget! (widget 'Epistola.Document_New 'choiceDescription) '(visible "$currentObject/Description != empty"))
+(transform! (widget 'Epistola.Document_New 'chooseLetter) ; Epistola takes a second; and a second click must do nothing.
+  (lambda (button)
+    (with button 'action
+      (with-entries (property button 'action) `((progressBar Blocking) (progressMessage ,(words "Opening the letter…")) (disabledDuringExecution #t))))))
 
 ;; For who closed the tab, and for who did not come back to the page.
 (flow! 'microflow 'SCE_Document_Update
-  '(1 retrieve Documents (from Epistola.Document) (where "[Status = 'Waiting' or Status = 'Busy']") (range "0" "200") (sort (System.FileDocument.changedDate Ascending)))
+  '(1 retrieve Documents (from Epistola.Document) (where "[Status = 'Waiting' or Status = 'Busy']") (range "0" "200") (sort (Epistola.Document.CheckedAt Ascending)))
   '(2 java-action Epistola.UpdateDocuments (Documents "$Documents") (result Updated)))
 (create-scheduled-event! 'Epistola 'CollectDocuments 'Epistola.SCE_Document_Update (minutes-schedule 1) 'enabled)
 
@@ -225,15 +311,15 @@
 (add-module-role! 'Epistola.Administrator "Links templates of Epistola to the data of the app.")
 (add-module-role! 'Epistola.User "Makes letters with them.")
 (grant! 'Epistola.Letter 'Epistola.Administrator 'read-only
-  '(members (Name read-write) (Key read-write) (Offered read-write) (Letter_Subject read-write)))
+  '(members (Name read-write) (Description read-write) (Key read-write) (Letter_Subject read-write)))
 (grant! 'Epistola.LetterField 'Epistola.Administrator 'read-only '(members (LetterField_Source read-write)))
 (grant! 'Epistola.Subject 'Epistola.Administrator 'read-only)
 (grant! 'Epistola.Source 'Epistola.Administrator 'read-only)
 (grant! 'Epistola.TemplateOption 'Epistola.Administrator 'read-only)
-(grant! 'Epistola.Letter 'Epistola.User 'none '(members (Name read-only)) '(xpath "[Offered = true()]"))
+(grant! 'Epistola.Letter 'Epistola.User 'none '(members (Name read-only) (Description read-only)) '(xpath "[Offered = true()]"))
 (for-each (lambda (name) (allow! (qualified name) 'Epistola.Administrator))
-  '(Letter_Overview Letter_Edit TemplateOption_Select DS_Letter_All DS_TemplateOption_All DS_LetterField_ByLetter DS_Source_ByField
-    ACT_Letter_ChangeSubject ACT_LetterField_Save ACT_Letter_Save ACT_Letter_Create ACT_Letter_Edit ACT_Letter_Delete))
+  '(Letter_Overview Letter_Edit Letter_Details TemplateOption_Select DS_Letter_All DS_TemplateOption_All DS_LetterField_ByLetter DS_Source_ByField
+    ACT_LetterField_Save ACT_Letter_Save ACT_Letter_Offer ACT_Letter_Withdraw ACT_Letter_Create ACT_Letter_Edit ACT_Letter_Delete))
 (for-each (lambda (name) (allow! (qualified name) 'Epistola.User))
   '(Document_New DS_Letter_ByDocument SUB_Document_Start SUB_Document_Continue ACT_Document_Start ACT_Document_Continue))
 (layout-domain-model! 'Epistola)

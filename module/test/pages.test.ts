@@ -8,6 +8,7 @@ import { after, before, describe, it } from 'node:test';
 import { ADMINISTRATOR, EMPLOYEE, signIn, signOut, speak, type Page } from './browser.ts';
 
 const LETTER = 'Confirmation of cancellation';
+const COPY = 'Second welcome';
 
 describe('the pages', () => {
   let administrator: Page;
@@ -37,12 +38,14 @@ describe('the pages', () => {
     before(async () => {
       await administrator.getByRole('menuitem', { name: 'Letters' }).last().click();
       await administrator.getByRole('listitem').filter({ hasText: 'Welcome letter' }).waitFor();
-      await remove(); // Of a test that stopped halfway, or of somebody who tried the app.
+      for (const letter of [LETTER, COPY]) await remove(letter); // Of a test that stopped halfway, or of somebody who tried the app.
     });
-    after(() => remove());
 
-    async function remove(): Promise<void> {
-      const letter = administrator.getByRole('listitem').filter({ hasText: LETTER });
+    const details = () => administrator.getByRole('dialog', { name: 'About this letter' });
+    after(() => remove(LETTER));
+
+    async function remove(name: string): Promise<void> {
+      const letter = administrator.getByRole('listitem').filter({ hasText: name });
       for (let left = await letter.count(); left > 0; left--) {
         await letter.first().getByRole('button', { name: 'Delete' }).click();
         await administrator.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
@@ -53,7 +56,7 @@ describe('the pages', () => {
     /** Chooses the letter for a new policy, and waits for the form of Epistola. */
     async function start(): Promise<void> {
       await employee.getByRole('button', { name: 'New letter' }).click();
-      await employee.getByRole('button', { name: LETTER }).click();
+      await employee.getByRole('button', { name: LETTER }).dblclick(); // Once too often, as people do. It starts one letter.
       await employee.getByLabel('Reason').waitFor();
     }
 
@@ -69,6 +72,7 @@ describe('the pages', () => {
       await administrator.getByRole('button', { name: 'Add a letter' }).click();
       await administrator.getByRole('dialog').getByRole('listitem').filter({ hasText: LETTER }).getByRole('button', { name: 'Choose' }).click();
       await administrator.getByText('The employee fills in: Reason, Last day of the policy.').waitFor();
+      await administrator.getByText('Not offered yet').waitFor();
       for (const link of [/Policy number\s*Policy number/, /Coverages\s*Coverage \(list\)/, /Customer › Full name\s*Customer › Full name/])
         await administrator.getByRole('listitem').filter({ hasText: link }).waitFor();
     });
@@ -76,10 +80,48 @@ describe('the pages', () => {
     it('can be linked by hand', async () => {
       const field = administrator.getByRole('listitem').filter({ hasText: 'Last day of the policy' });
       await field.getByRole('combobox').click();
-      await administrator.getByRole('option', { name: 'Start date' }).waitFor();
+      const startDate = administrator.getByRole('option', { name: 'Start date', exact: true });
+      await startDate.waitFor();
       // Only dates: a letter cannot show a name as its last day.
-      assert.deepEqual(await administrator.getByRole('option').allInnerTexts(), ['Start date']);
-      await administrator.getByRole('option', { name: 'Start date' }).click();
+      const dates = ['Customer › Birth date', 'Replaces › Customer › Birth date', 'Replaces › Start date', 'Start date'];
+      assert.deepEqual((await administrator.getByRole('option').allInnerTexts()).sort(), dates);
+      await startDate.click();
+      await administrator.getByText('The employee fills in: Reason.').waitFor();
+    });
+
+    it('have a name of their own in microflows', async () => {
+      const key = () => administrator.locator('.mx-name-keyText').innerText();
+      assert.equal(await key(), 'cancellation-confirmation');
+      await administrator.getByRole('button', { name: 'Change' }).click();
+      const name = details().getByLabel('Name in microflows');
+      for (const [wrong, problem] of [
+        ['welcome-letter', 'Another letter has this name already'],
+        ['Policy.Schedule', 'Leave out the dot'],
+        ['', 'Give the letter a name for microflows'],
+      ] as const) {
+        await name.fill(wrong);
+        await name.press('Tab'); // Mendix takes the old message away, and the button moves.
+        await details().getByRole('button', { name: 'Save' }).click();
+        await details().getByText(problem).waitFor();
+      }
+      await details().getByRole('button', { name: 'Cancel' }).click();
+      await details().waitFor({ state: 'detached' });
+      assert.equal(await key(), 'cancellation-confirmation');
+    });
+
+    it('can have the same template twice', async () => {
+      await administrator.getByRole('button', { name: 'Letters' }).click();
+      await administrator.getByRole('button', { name: 'Add a letter' }).click();
+      await administrator.getByRole('dialog').getByRole('listitem').filter({ hasText: 'Welcome letter' }).getByRole('button', { name: 'Choose' }).click();
+      await administrator.getByText('welcome-letter-2', { exact: true }).waitFor();
+      await administrator.getByRole('button', { name: 'Change' }).click();
+      await details().getByLabel('Name', { exact: true }).fill(COPY);
+      await details().getByRole('button', { name: 'Save' }).click();
+      await administrator.getByRole('heading', { name: COPY }).waitFor();
+      await administrator.getByRole('button', { name: 'Letters' }).click();
+      await remove(COPY);
+      await administrator.getByRole('listitem').filter({ hasText: LETTER }).getByRole('button', { name: 'Edit' }).click();
+      // What was chosen before, was saved at once.
       await administrator.getByText('The employee fills in: Reason.').waitFor();
     });
 
@@ -90,9 +132,10 @@ describe('the pages', () => {
       assert.equal(await employee.getByRole('button', { name: LETTER }).count(), 0);
       await employee.getByRole('dialog').getByText('×').click();
 
-      await administrator.getByLabel('Employees can choose this letter').check();
-      await administrator.getByRole('button', { name: 'Save' }).click();
-      await administrator.getByRole('listitem').filter({ hasText: LETTER }).waitFor();
+      await administrator.getByRole('button', { name: 'Offer to employees' }).click();
+      await administrator.getByText('Employees can choose it').waitFor();
+      await administrator.getByRole('button', { name: 'Letters' }).click();
+      await administrator.getByRole('listitem').filter({ hasText: LETTER }).filter({ hasText: 'Employees can choose it' }).waitFor();
     });
 
     it('come with a new policy', async () => {

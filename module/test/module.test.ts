@@ -93,6 +93,11 @@ describe('the module', { concurrency: true }, () => {
       inOrder(english, 'Policy schedule', 'Yes', 'Fire', '350,000.00', 'Storm', '1,810.50', 'per year', 'Page 1 of 1');
     });
 
+    it('keeps the amounts of a row together', async () => {
+      const text = await print('Epistola_PolicySchedule', { user: DUTCH });
+      assert.match(text, /Fire 350\.000,00 1\.200,00 Storm 125\.000,00 610,50/);
+    });
+
     it('prints another language when the microflow asks for it', async () => {
       inOrder(await print('Epistola_PolicySchedule', { user: DUTCH, language: 'en_US' }), 'Policy schedule', 'per year');
     });
@@ -100,6 +105,10 @@ describe('the module', { concurrency: true }, () => {
     it('prints the date that the user sees in the app', async () => {
       inOrder(await print('Epistola_PolicySchedule', { user: ENGLISH }), 'Start date 1/4/2027');
       inOrder(await print('Epistola_PolicySchedule', { user: TOKYO }), 'Start date 1/5/2027');
+    });
+
+    it('prints a date that is not localized the same for everybody', async () => {
+      for (const user of [ENGLISH, TOKYO]) inOrder(await print('Epistola_PolicySchedule', { user }), 'Date of birth 5/1/1984');
     });
 
     it('works without a user, as in a scheduled event', async () => {
@@ -139,6 +148,10 @@ describe('the module', { concurrency: true }, () => {
 
     it('names what the app does not know', async () => {
       assert.match(await refusal('Letter_Incomplete'), /customer/);
+    });
+
+    it('makes no letter without data that it needs, when the app lost it', async () => {
+      assert.match(await refusal('Letter_Outdated'), /The app no longer has the data for Adviser\..* check the letter Outdated letter/);
     });
 
     it('says which letter is missing, or what it is about', async () => {

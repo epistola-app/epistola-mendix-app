@@ -1,6 +1,7 @@
 package epistola.connector;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import epistola.connector.SourceEntity.Kind;
 import epistola.connector.SourceFields.Source;
@@ -76,6 +77,27 @@ class FieldMatcherTest {
         FakeEntity withBroker = FakeEntity.policy()
                 .belongsTo("Policy.Policy_Broker", new FakeEntity("Policy.Broker").with("City", Kind.TEXT));
         assertEquals(Map.of(), match(withBroker, city));
+    }
+
+    @Test
+    void callsAnotherPolicyByWhatItIs() {
+        FakeEntity subject = FakeEntity.policy();
+        subject.belongsTo("Policy.Policy_Replaces", subject);
+        List<String> labels =
+                SourceFields.of(subject).stream().map(Source::label).toList();
+        assertTrue(labels.contains("Replaces › Policy number"), labels.toString());
+        assertTrue(labels.stream().noneMatch(label -> label.startsWith("Policy ›")), labels.toString());
+        // And the letter stays about the policy itself.
+        assertEquals(
+                Map.of("policyNumber", "Policy number"),
+                match(subject, "{'properties': {'policyNumber': {'type': 'string'}}}"));
+    }
+
+    @Test
+    void takesNoneWhenTwoFitEquallyWell() {
+        // The city that the policy remembers, and the city of its customer now.
+        FakeEntity subject = FakeEntity.policy().with("CustomerCity", Kind.TEXT);
+        assertEquals(Map.of(), match(subject, "{'properties': {'customerCity': {'type': 'string'}}}"));
     }
 
     @Test

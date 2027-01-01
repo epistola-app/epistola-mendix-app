@@ -1,3 +1,6 @@
+import java.security.MessageDigest
+import java.util.HexFormat
+
 plugins {
     `java-library`
     id("com.diffplug.spotless") version "8.12.0"
@@ -45,5 +48,22 @@ tasks.test {
 
 // What the module ships, for the scan on vulnerabilities (mise run vulnerabilities).
 tasks.cyclonedxDirectBom { includeConfigs = listOf("runtimeClasspath") }
+
+// Mendix downloads the libraries of the module itself, without looking at signatures. So the build of the module compares
+// them with what Gradle accepted here.
+tasks.register("libraryChecksums") {
+    val libraries = configurations.runtimeClasspath.get().incoming.files
+    val list = layout.projectDirectory.file("../module/build/libraries.sha256")
+    inputs.files(libraries)
+    outputs.file(list)
+    doLast {
+        list.asFile.writeText(
+            libraries.sortedBy { it.name }.joinToString("") {
+                val digest = MessageDigest.getInstance("SHA-256").digest(it.readBytes())
+                "${HexFormat.of().formatHex(digest)}  ${it.name}\n"
+            },
+        )
+    }
+}
 
 spotless { java { palantirJavaFormat() } }

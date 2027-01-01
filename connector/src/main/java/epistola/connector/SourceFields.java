@@ -68,7 +68,8 @@ public final class SourceFields {
 
     /**
      * The name of the entity, such as Customer. When two associations lead to the same entity, that of the association
-     * tells them apart: {@code Policy_Broker} is the broker.
+     * tells them apart: {@code Policy_Broker} is the broker. The same for one of its own kind: {@code Policy_Replaces} is
+     * not just a policy.
      */
     private static String nameOf(Association association, SourceEntity from) {
         String entity = last(association.other().name());
@@ -77,7 +78,7 @@ public final class SourceFields {
                                 each.other().name().equals(association.other().name()))
                         .count()
                 == 1;
-        if (unique) {
+        if (unique && !association.other().name().equals(from.name())) {
             return entity;
         }
         String own = last(from.name());

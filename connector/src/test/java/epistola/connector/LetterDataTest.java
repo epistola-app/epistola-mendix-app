@@ -9,9 +9,11 @@ import epistola.connector.DataContract.Type;
 import epistola.connector.LetterData.Link;
 import epistola.connector.SourceEntity.Kind;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class LetterDataTest {
@@ -79,6 +81,35 @@ class LetterDataTest {
                 collect(
                         FakeObject.policy(),
                         new Link("from", Type.DATE_TIME, "Policy.Policy.StartDate", Kind.DATE_TIME)));
+    }
+
+    @Test
+    void keepsADateThatIsTheSameForEverybody() {
+        FakeObject person = new FakeObject("HR.Person").setForEverybody("Born", Instant.parse("1990-05-01T00:00:00Z"));
+        var born = new Link("born", Type.DATE, "HR.Person.Born", Kind.DATE_TIME);
+        for (String zone : List.of("America/New_York", "Asia/Tokyo")) {
+            assertEquals(
+                    Map.of("born", "1990-05-01"),
+                    LetterData.collect(List.of(born), person, "nl_NL", ZoneId.of(zone)),
+                    zone);
+        }
+    }
+
+    @Test
+    void writesNamesAsTheSchemaHasThem() {
+        FakeEntity subject = new FakeEntity("Policy.Policy").with("AB", Kind.TEXT);
+        List<Field> fields =
+                DataContractTest.fields("{'properties': {'a/b': {'type': 'string'}, 'a~1b': {'type': 'string'}}}");
+        assertEquals(List.of("a~1b", "a~01b"), fields.stream().map(Field::path).toList());
+        var matches = FieldMatcher.match(fields, subject.name(), SourceFields.of(subject), Map.of());
+        assertEquals(Set.of("a~1b"), matches.keySet());
+        FakeObject policy = new FakeObject("Policy.Policy").set("AB", "x");
+        assertEquals(
+                Map.of("a/b", "x", "a~1b", "x"),
+                collect(
+                        policy,
+                        new Link("a~1b", Type.TEXT, "Policy.Policy.AB", Kind.TEXT),
+                        new Link("a~01b", Type.TEXT, "Policy.Policy.AB", Kind.TEXT)));
     }
 
     @Test

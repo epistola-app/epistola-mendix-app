@@ -30,8 +30,9 @@ public final class TestEndpoint extends RequestHandler {
             signOut();
             return;
         }
+        IContext context = contextOf(request.getParameter("user"));
+        context.startTransaction();
         try {
-            IContext context = contextOf(request.getParameter("user"));
             String language = request.getParameter("language");
             IMendixObject file = Core.microflowCall("Policy." + microflow)
                     .withParam("Language", language == null ? "" : language)
@@ -51,6 +52,8 @@ public final class TestEndpoint extends RequestHandler {
             response.setStatus(500);
             response.setContentType("text/plain; charset=utf-8");
             response.getOutputStream().write(String.valueOf(cause).getBytes(StandardCharsets.UTF_8));
+        } finally {
+            context.rollbackTransaction(); // The policies of a test are not for who looks at the app.
         }
     }
 

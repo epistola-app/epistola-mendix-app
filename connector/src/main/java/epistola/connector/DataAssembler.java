@@ -6,6 +6,7 @@ import epistola.connector.DocumentMapping.Source;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -91,7 +92,7 @@ public final class DataAssembler {
             case TEXT -> value.toString();
             case INTEGER, DECIMAL, BOOLEAN -> value;
             case ENUMERATION -> source.caption(attribute.attribute(), language);
-            case DATE_TIME -> localTime(value, zone);
+            case DATE_TIME -> localTime(source, attribute.attribute(), zone);
             case HTML -> RichText.fromHtml(value.toString());
         };
     }
@@ -100,7 +101,9 @@ public final class DataAssembler {
      * Epistola prints a time with an offset in its own time zone, which can shift the date by a day. A time without an
      * offset is printed as it is, so the date is the one that the user sees in the app.
      */
-    static String localTime(Object value, ZoneId zone) {
+    static String localTime(SourceObject source, String attribute, ZoneId user) {
+        Object value = source.attribute(attribute);
+        ZoneId zone = source.isLocalized(attribute) ? user : ZoneOffset.UTC;
         Instant instant = value instanceof Date date ? date.toInstant() : (Instant) value;
         return DateTimeFormatter.ISO_LOCAL_DATE_TIME.format(
                 LocalDateTime.ofInstant(instant, zone).truncatedTo(ChronoUnit.SECONDS));

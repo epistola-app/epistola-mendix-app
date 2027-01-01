@@ -3,12 +3,14 @@ package epistola.connector;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import epistola.connector.EpistolaDocuments.Catalog;
+import epistola.connector.EpistolaDocuments.Pdf;
 import epistola.connector.EpistolaDocuments.Progress;
 import epistola.connector.EpistolaDocuments.State;
 import epistola.connector.EpistolaDocuments.Template;
@@ -133,7 +135,7 @@ class EpistolaDocumentsTest {
         return new EpistolaDocuments(url, "my-tenant", "secret", patience);
     }
 
-    private byte[] generate(Duration patience) {
+    private Pdf generate(Duration patience) {
         return epistola(patience)
                 .generate(
                         new Catalog(null, "sales", "letters"),
@@ -143,8 +145,13 @@ class EpistolaDocumentsTest {
     }
 
     @Test
-    void getsThePdfAndDeletesItInEpistola() {
-        assertArrayEquals(PDF, generate(Duration.ofSeconds(10)));
+    void getsThePdfAndDeletesItInEpistolaWhenTheAppSaysSo() {
+        Pdf pdf = generate(Duration.ofSeconds(10));
+        assertArrayEquals(PDF, pdf.content());
+        assertFalse(
+                requests.stream().anyMatch(request -> request.line().startsWith("DELETE")),
+                "the app has not stored it");
+        epistola(Duration.ofSeconds(1)).forget(pdf);
         assertEquals(
                 List.of(
                         "POST /documents/generate",
@@ -249,8 +256,9 @@ class EpistolaDocumentsTest {
     void letsAPersonCompleteADocument() {
         statuses = List.of(WAITING, "pending", "completed");
         EpistolaDocuments epistola = epistola(Duration.ofSeconds(1));
-        Progress started = epistola.start(
+        UUID request = epistola.start(
                 CATALOG, "letter", "A letter", Map.of("city", "Utrecht"), "nl_NL", "https://app.example/p/policy");
+        assertEquals(1, requests.size(), "the app keeps the request before anything else can fail");
         String body = requests.getFirst().body();
         for (String part : List.of(
                 "\"trigger\":\"always\"",
@@ -259,14 +267,27 @@ class EpistolaDocumentsTest {
                 "\"city\":\"Utrecht\"")) {
             assertTrue(body.contains(part), part + " is not in " + body);
         }
+        Progress started = epistola.progress(request);
         assertEquals(State.WAITING, started.state());
         assertEquals(URI.create("https://epistola.example/form/1"), started.form());
 
-        assertEquals(State.BUSY, epistola.progress(started.request()).state());
-        assertEquals(State.DONE, epistola.progress(started.request()).state());
-        assertArrayEquals(PDF, epistola.download(started.request()));
-        epistola.forget(started.request());
+        assertEquals(State.BUSY, epistola.progress(request).state());
+        assertEquals(State.DONE, epistola.progress(request).state());
+        Pdf pdf = epistola.download(request);
+        assertArrayEquals(PDF, pdf.content());
+        epistola.forget(pdf);
         assertEquals("DELETE /documents/" + DOCUMENT, requests.getLast().line());
+    }
+
+    /** Epistola closes a form some time after it expired, and gives no address in between. */
+    @Test
+    void hasNoAddressForAFormThatIsClosed() {
+        for (String interactive : List.of("", "\", \"interactive\": {\"url\": null}, \"x\": \"")) {
+            statuses = List.of("awaiting-input" + interactive);
+            Progress progress = epistola(Duration.ofSeconds(1)).progress(UUID.fromString(JOB));
+            assertEquals(State.WAITING, progress.state());
+            assertNull(progress.form());
+        }
     }
 
     @Test

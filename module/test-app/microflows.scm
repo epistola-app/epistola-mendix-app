@@ -22,7 +22,7 @@
   '(microflow SUB_Policy_Create
     (returns Policy.Policy)
     (1 create Customer Policy.BusinessCustomer
-       (set Policy.Customer.FullName "'Sanne de Vries'") (set Policy.Customer.Address "'Voorbeeldstraat 12'")
+       (set Policy.Customer.FullName "'Sanne de Vries'") (set Policy.Customer.BirthDate "parseDateTimeUTC('1984-05-01', 'yyyy-MM-dd')") (set Policy.Customer.Address "'Voorbeeldstraat 12'")
        (set Policy.Customer.PostalCode "'3511 AB'") (set Policy.Customer.City "'Utrecht'") (commit))
     (2 create Policy Policy.Policy
        (set Policy.Policy.PolicyNumber "'2027-0042'")
@@ -102,5 +102,16 @@
   policy file (generate "unknown-letter" "$Policy" "empty" "empty") '(end "$File"))
 (test-flow! 'Letter_WrongObject
   policy customer file (generate "welcome-letter" "$Customer" "empty" "empty") '(end "$File"))
+;; As when a new version of the app no longer has an attribute.
+(test-flow! 'Letter_Outdated
+  policy file
+  '(retrieve Subject (from Epistola.Subject) (where "[Entity = 'Policy.Policy']") (first))
+  '(create Letter Epistola.Letter (set Epistola.Letter.Name "'Outdated letter'") (set Epistola.Letter.Key "'outdated-letter'")
+     (set Epistola.Letter.Catalog "'insurer-letters'") (set Epistola.Letter.Template "'welcome-letter'") (set Epistola.Letter_Subject "$Subject") (commit))
+  '(create Gone Epistola.Source (set Epistola.Source.Path "'Policy.Policy.Adviser'") (set Epistola.Source.Kind "'TEXT'")
+     (set Epistola.Source_Subject "$Subject") (commit))
+  '(create Field Epistola.LetterField (set Epistola.LetterField.Path "'adviser'") (set Epistola.LetterField.Label "'Adviser'")
+     (set Epistola.LetterField.FieldType "'TEXT'") (set Epistola.LetterField_Letter "$Letter") (set Epistola.LetterField_Source "$Gone") (commit))
+  (generate "outdated-letter" "$Policy" "empty" "empty") '(end "$File"))
 
 (create-java-action! 'Policy '(java-action StartTestEndpoint (returns Boolean)))

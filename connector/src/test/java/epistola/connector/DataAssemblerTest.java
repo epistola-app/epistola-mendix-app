@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.time.ZoneId;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -55,6 +57,18 @@ class DataAssemblerTest {
                 "2027-01-03T18:30:00",
                 policy(FakeObject.policy(), "en_US", ZoneId.of("America/New_York"))
                         .get("StartDate"));
+    }
+
+    @Test
+    void keepsADateThatIsTheSameForEverybody() throws IOException {
+        for (String zone : List.of("America/New_York", "Europe/Amsterdam", "Asia/Tokyo")) {
+            FakeObject policy = new FakeObject("Policy.Policy")
+                    .setForEverybody("StartDate", Date.from(Instant.parse("2027-01-04T00:00:00Z")));
+            assertEquals(
+                    "2027-01-04T00:00:00",
+                    policy(policy, "en_US", ZoneId.of(zone)).get("StartDate"),
+                    zone);
+        }
     }
 
     @Test

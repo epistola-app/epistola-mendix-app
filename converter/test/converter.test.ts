@@ -204,7 +204,7 @@ describe('converting a document', () => {
     assert.deepEqual([customer.source, customer.association, customer.list], ['association', 'Policy.Policy_Customer', false]);
     assert.deepEqual(
       customer.attributes.map((a) => a.attribute),
-      ['Policy.Customer.FullName', 'Policy.Customer.Address', 'Policy.Customer.PostalCode', 'Policy.Customer.City'],
+      ['Policy.Customer.FullName', 'Policy.Customer.BirthDate', 'Policy.Customer.Address', 'Policy.Customer.PostalCode', 'Policy.Customer.City'],
     );
     const coverage = root!.objects.find((o) => o.field === 'Coverage')!;
     assert.equal(coverage.list, true);

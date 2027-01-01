@@ -44,7 +44,7 @@ public final class LetterData {
             if (!link.field().startsWith(fields)) {
                 continue;
             }
-            List<String> names = List.of(link.field().substring(fields.length()).split("/"));
+            List<String> names = DataContract.names(link.field().substring(fields.length()));
             if (names.contains(DataContract.EACH)) {
                 continue; // It belongs to the items of a list, which fills it itself.
             }
@@ -92,8 +92,8 @@ public final class LetterData {
         }
         return switch (link.type()) {
             case TEXT -> link.kind() == Kind.ENUMERATION ? object.caption(attribute, language) : value.toString();
-            case DATE -> DataAssembler.localTime(value, zone).substring(0, "2027-01-04".length());
-            case DATE_TIME -> DataAssembler.localTime(value, zone);
+            case DATE -> DataAssembler.localTime(object, attribute, zone).substring(0, "2027-01-04".length());
+            case DATE_TIME -> DataAssembler.localTime(object, attribute, zone);
             case INTEGER, NUMBER, BOOLEAN -> value;
             case LIST, OTHER -> throw new IllegalArgumentException("Nothing can fill the field " + link.field() + ".");
         };
@@ -103,8 +103,9 @@ public final class LetterData {
     private static void put(Map<String, Object> result, List<String> names, Object value) {
         Map<String, Object> group = result;
         for (String name : names.subList(0, names.size() - 1)) {
-            group = (Map<String, Object>) group.computeIfAbsent(name.replace("~1", "/"), key -> new LinkedHashMap<>());
+            group = (Map<String, Object>)
+                    group.computeIfAbsent(DataContract.decoded(name), key -> new LinkedHashMap<>());
         }
-        group.put(names.getLast().replace("~1", "/"), value);
+        group.put(DataContract.decoded(names.getLast()), value);
     }
 }

@@ -27,7 +27,7 @@ public class RefreshSubjects extends UserAction<java.lang.Void>
 	public java.lang.Void executeAction() throws Exception
 	{
 		// BEGIN USER CODE
-		new Letters(getContext()).refreshSubjects();
+		Letters.refreshSubjects();
 		return null;
 		// END USER CODE
 	}

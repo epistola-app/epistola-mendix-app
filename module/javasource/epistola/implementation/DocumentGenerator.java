@@ -1,6 +1,7 @@
 package epistola.implementation;
 
 import static epistola.implementation.Connection.epistola;
+import static epistola.implementation.Connection.forget;
 import static epistola.implementation.Connection.isBlank;
 import static epistola.implementation.Connection.required;
 
@@ -11,6 +12,7 @@ import com.mendix.systemwideinterfaces.core.IMendixObject;
 import epistola.connector.DataAssembler;
 import epistola.connector.DocumentMapping;
 import epistola.connector.EpistolaDocuments.Catalog;
+import epistola.connector.EpistolaDocuments.Pdf;
 import epistola.proxies.Document;
 import epistola.proxies.DocumentStatus;
 import epistola.proxies.Letter;
@@ -57,12 +59,13 @@ public final class DocumentGenerator {
                 .toList();
 
         Map<String, Object> data = new DataAssembler(mapping, inputs, printIn, timeZone(context)).assemble();
-        byte[] pdf = epistola().generate(catalog(), mapping, printIn, data);
+        Pdf pdf = epistola().generate(catalog(), mapping, printIn, data);
         Core.storeFileDocumentContent(
                 context,
                 target,
                 fileName(target, document.substring(document.indexOf('.') + 1)),
-                new ByteArrayInputStream(pdf));
+                new ByteArrayInputStream(pdf.content()));
+        forget(pdf);
     }
 
     /** A letter of an administrator, which may also be one that employees cannot choose. */
@@ -75,14 +78,15 @@ public final class DocumentGenerator {
             throw new IllegalArgumentException("The letter " + key + " needs an object that it is about.");
         }
         Map<String, Object> data = letters.data(letter, subject, language, timeZone(context));
-        byte[] pdf = epistola().generate(Letters.catalog(letter), letter.getTemplate(), data);
+        Pdf pdf = epistola().generate(Letters.catalog(letter), letter.getTemplate(), data);
         if (target.isInstanceOf(Document.entityName)) {
             Document document = Document.initialize(context, target);
             document.setLetterName(letter.getName());
             document.setStatus(DocumentStatus.Done);
         }
         Core.storeFileDocumentContent(
-                context, target, fileName(target, letter.getName()), new ByteArrayInputStream(pdf));
+                context, target, fileName(target, letter.getName()), new ByteArrayInputStream(pdf.content()));
+        forget(pdf);
     }
 
     private static DocumentMapping mapping(String document) throws IOException {

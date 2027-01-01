@@ -27,7 +27,7 @@ VERSION = re.compile(r"\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?")
 BODY_WARN_CHARS = 900
 PLACEHOLDER = "<!-- Release summary: 1-3 plain sentences for developers of Mendix apps. Replace this line. -->"
 # What users get: the converter, and the module with the connector in it. module.scm also names the libraries.
-SHIPPED = re.compile(r"(converter/(src|web)|connector/src/main|module/javasource)/.+|module/module\.scm")
+SHIPPED = re.compile(r"(converter/(src|web)|connector/src/main|module/(javasource|javascriptsource|themesource))/.+|module/(module|letters)\.scm")
 
 
 class Problem(Exception):

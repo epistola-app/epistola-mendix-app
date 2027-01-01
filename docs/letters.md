@@ -39,10 +39,12 @@ Under *Letters*, choose *Add a letter* and a template. The module reads which fi
 the same name in the app: *Customer › Full name* gets `FullName` of the customer of the policy. Check the list, and change
 what is wrong. A field without a link is for the employee.
 
-The module only links by itself when there is one good candidate, and a choice made by hand stays. It offers the attributes
+The module only links by itself when there is one good candidate, and a choice made by hand stays. Every choice is saved at once.
+It offers the attributes
 of the object and of what it is associated with, up to two steps away, if their type fits. Lists come from the object itself.
 
-Then check *Employees can choose this letter*, or leave it off for a letter that only a process makes.
+Then press *Offer to employees*, or leave that for a letter that only a process makes. Under *Change* is what employees read about
+the letter, what it is about, and its name in microflows. No two letters have the same name there.
 
 Published a new version of the template? Letters use the latest release at once. If it has other fields, press *Edit*: that reads
 the template again. Until then an employee sees a new field in the form, and a process gets an error if it is required.
@@ -60,7 +62,7 @@ What the employee types goes in the letter, not in the app.
 Use *Generate document with Epistola*, with the *name in microflows* of the letter as the document, such as `'welcome-letter'`,
 and the policy as the input object. Nobody sees a form. When the app does not know something that is required, the action raises
 an error that names it, and the error handling of your microflow decides: the test app makes the policy without its letter, and
-says so.
+says so. It also raises one when the app no longer has data that the letter needs: a letter is never made with a gap in it.
 
 ## Good to know
 
@@ -69,8 +71,12 @@ says so.
 - **Employees need to reach Epistola** with their browser, and not only the server of the app.
 - **The form asks for no account in Epistola.** Its link works once and for a few minutes, and the app makes a new one for every
   *Continue*. It is in the language that the employee uses in the app.
-- A scheduled event asks every minute how far open documents are, at most 200 at a time, for employees who closed the tab. Turn on
-  `Epistola.CollectDocuments` in the environment.
+- A scheduled event asks every minute how far open documents are, for employees who closed the tab: at most 200 at a time, those
+  first that it has not asked about for the longest time. Turn on `Epistola.CollectDocuments` in the environment.
+- **Starting a letter twice**, by clicking twice, makes one. That works within one server: with more, and two clicks that reach
+  different servers in the same second, Epistola gets a second request that nobody completes.
+- **Dates** are those that the employee sees in the app, in their time zone. A date that is not localized in the domain model, such
+  as a date of birth, is the same for everybody.
 - Everything that [`module.md`](module.md#what-it-does) says about waiting, and about data that leaves the app, holds here too.
 
 ## When it fails
@@ -80,7 +86,8 @@ says so.
 | `There is no letter …` | No letter has this name in microflows. Add it under *Letters* |
 | `The letter … needs an object that it is about` | Pass an object of the entity that the administrator chose |
 | `This letter is not for this` | The document has no object of that entity, or the letter was just withdrawn |
-| `Check this letter: the app no longer has the data for …` | An attribute was removed or renamed. Choose another source |
+| `Check this letter: the app no longer has the data for …`, `The app no longer has the data for …` | An attribute was removed or renamed, or has another type. Choose another source |
+| `It does not wait to be completed any more` | The form was closed, or the letter was completed in another tab. Look at the list again |
 | `Epistola no longer has this document` | It waited too long. Start again |
 | `Epistola answered 400 … is not an allowed address` | Add the address of the app to the *Form return addresses* in Epistola |
 

@@ -4,6 +4,7 @@ import com.mendix.core.Core;
 import com.mendix.core.CoreException;
 import com.mendix.systemwideinterfaces.core.IContext;
 import com.mendix.systemwideinterfaces.core.IMendixObject;
+import epistola.connector.DataContract;
 import epistola.connector.DataContract.Field;
 import epistola.connector.DataContract.Type;
 import epistola.connector.EpistolaDocuments.Catalog;
@@ -12,6 +13,7 @@ import epistola.connector.FieldMatcher;
 import epistola.connector.LetterData;
 import epistola.connector.LetterData.Link;
 import epistola.connector.Names;
+import epistola.connector.SourceEntity.Kind;
 import epistola.connector.SourceFields.Source;
 import epistola.proxies.Letter;
 import epistola.proxies.LetterField;
@@ -20,13 +22,18 @@ import epistola.proxies.TemplateOption;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /** The letters that administrators made: which template, about what, and where each field gets its data. */
 public final class Letters {
+
+    /** In the place of a kind: a list has none. */
+    private static final String LIST = "LIST";
 
     private final IContext context;
 
@@ -51,25 +58,68 @@ public final class Letters {
     }
 
     /** Stores what the domain model offers, so that an administrator can choose from it. What is gone stays, marked. */
-    public void refreshSubjects() throws CoreException {
-        synchronized (Letters.class) { // Two administrators at once would make everything twice.
-            Map<String, Subject> known = new HashMap<>();
-            for (Subject subject : Subject.load(context, "")) {
-                known.put(subject.getEntity(), subject);
-            }
-            for (String entity : AppModel.subjects()) {
-                if (!known.containsKey(entity)) {
-                    Subject subject = new Subject(context);
-                    subject.setEntity(entity);
-                    subject.setLabel(Names.inWords(entity.substring(entity.indexOf('.') + 1)));
-                    subject.commit();
-                    known.put(entity, subject);
-                }
-            }
-            for (Subject subject : known.values()) {
-                refreshSources(subject);
+    public static void refreshSubjects() throws CoreException {
+        // Two administrators at once would make everything twice. So the next one starts when this one is in the database,
+        // which for the transaction of a microflow is later. Between servers, the rule on Subject.Entity refuses the second.
+        synchronized (Letters.class) {
+            IContext own = Core.createSystemContext();
+            own.startTransaction();
+            try {
+                new Letters(own).storeSubjects();
+                own.endTransaction();
+            } catch (CoreException | RuntimeException e) {
+                own.rollbackTransaction();
+                throw e;
             }
         }
+    }
+
+    private void storeSubjects() throws CoreException {
+        Map<String, Subject> known = new HashMap<>();
+        for (Subject subject : Subject.load(context, "")) {
+            known.put(subject.getEntity(), subject);
+        }
+        for (String entity : AppModel.subjects()) {
+            if (!known.containsKey(entity)) {
+                Subject subject = new Subject(context);
+                subject.setEntity(entity);
+                subject.setLabel(Names.inWords(entity.substring(entity.indexOf('.') + 1)));
+                subject.commit();
+                known.put(entity, subject);
+            }
+        }
+        for (Subject subject : known.values()) {
+            refreshSources(subject);
+        }
+        for (Letter letter : Letter.load(context, "")) { // So that the overview says which ones lost their data.
+            letter.setSummary(summary(letter, fieldsOf(letter)));
+            letter.commit();
+        }
+    }
+
+    /** A letter with this template. About what, is clear when there is only one possibility. */
+    public Letter create(TemplateOption template) throws CoreException {
+        Letter letter = new Letter(context);
+        letter.setName(template.getName());
+        letter.setDescription(template.getDescription());
+        letter.setKey(freeKey(template.getTemplate()));
+        letter.setRegistry(template.getRegistry());
+        letter.setNamespace(template.getNamespace());
+        letter.setCatalog(template.getCatalog());
+        letter.setTemplate(template.getTemplate());
+        List<Subject> subjects = Subject.load(context, "");
+        letter.setLetter_Subject(subjects.size() == 1 ? subjects.getFirst() : null);
+        letter.commit();
+        return letter;
+    }
+
+    /** Microflows name a letter by its key, so a second letter with the same template gets another one. */
+    private String freeKey(String template) {
+        String key = template;
+        for (int n = 2; !withKey(key).isEmpty(); n++) {
+            key = template + "-" + n;
+        }
+        return key;
     }
 
     private void refreshSources(Subject subject) throws CoreException {
@@ -102,7 +152,7 @@ public final class Letters {
     }
 
     private static String kind(Source source) {
-        return source.isList() ? "LIST" : source.kind().name();
+        return source.isList() ? LIST : source.kind().name();
     }
 
     private Map<String, epistola.proxies.Source> sourcesOf(Subject subject) {
@@ -144,7 +194,6 @@ public final class Letters {
             }
             stored.setLabel(field.label());
             stored.setFieldType(field.type().name());
-            stored.setRequired(field.required());
             stored.setPosition(fields.size());
             fields.add(stored);
         }
@@ -152,6 +201,14 @@ public final class Letters {
             gone.delete();
         }
         link(letter, wanted, fields);
+        Set<String> filled = new HashSet<>();
+        for (LetterField field : fields) {
+            if (field.getLetterField_Source() != null) {
+                filled.add(field.getPath());
+            }
+        }
+        Set<String> needed = DataContract.needed(wanted, filled);
+        fields.forEach(field -> field.setRequired(needed.contains(field.getPath())));
         Core.commit(context, fields.stream().map(LetterField::getMendixObject).toList());
         letter.setSummary(summary(letter, fields));
     }
@@ -205,6 +262,12 @@ public final class Letters {
         return Type.valueOf(field.getFieldType());
     }
 
+    /** Whether the app still has it, and as something that the field can show. */
+    private static boolean isUsable(LetterField field, epistola.proxies.Source source) {
+        Kind kind = source.getKind().equals(LIST) ? null : Kind.valueOf(source.getKind());
+        return source.getAvailable() && FieldMatcher.fits(type(field), kind);
+    }
+
     /** What an administrator should know at a glance. */
     private String summary(Letter letter, List<LetterField> fields) throws CoreException {
         if (letter.getLetter_Subject() == null) {
@@ -217,7 +280,7 @@ public final class Letters {
         for (LetterField field : fields) {
             epistola.proxies.Source source = field.getLetterField_Source();
             String list = FieldMatcher.listOf(field.getPath());
-            if (source != null && !source.getAvailable()) {
+            if (source != null && !isUsable(field, source)) {
                 gone.add(field.getLabel());
             } else if (source == null && !(list != null && empty.contains(list))) {
                 (field.getRequired() ? needed : optional).add(field.getLabel());
@@ -293,9 +356,7 @@ public final class Letters {
 
     /** The letter with this name in microflows. */
     Letter byKey(String key) {
-        List<IMendixObject> found = Core.createXPathQuery("//Epistola.Letter[Key = $key]")
-                .setVariable("key", key)
-                .execute(context);
+        List<IMendixObject> found = withKey(key);
         if (found.size() != 1) {
             throw new IllegalArgumentException(
                     found.isEmpty()
@@ -303,6 +364,12 @@ public final class Letters {
                             : "There are " + found.size() + " letters " + key + ". Give each a name of its own.");
         }
         return Letter.initialize(context, found.getFirst());
+    }
+
+    private List<IMendixObject> withKey(String key) {
+        return Core.createXPathQuery("//Epistola.Letter[Key = $key]")
+                .setVariable("key", key)
+                .execute(context);
     }
 
     /** The object that a letter is about, or null when none of these is. */
@@ -318,17 +385,24 @@ public final class Letters {
 
     /** What the app knows for a letter about this object. */
     Map<String, Object> data(Letter letter, IMendixObject subject, String language, ZoneId zone) throws CoreException {
-        // What a new version of the app no longer has, is left out, whether an administrator looked already or not.
         Map<String, Source> available = AppModel.sources(
                         letter.getLetter_Subject().getEntity())
                 .stream()
                 .collect(Collectors.toMap(Source::path, Function.identity()));
         List<Link> links = new ArrayList<>();
+        List<String> gone = new ArrayList<>();
         for (LetterField field : fieldsOf(letter)) {
-            Source source = available.get(sourcePath(field));
-            if (source != null) {
+            String path = sourcePath(field);
+            Source source = available.get(path);
+            if (source != null && FieldMatcher.fits(type(field), source.kind())) {
                 links.add(new Link(field.getPath(), type(field), source.path(), source.kind()));
+            } else if (!path.isEmpty()) {
+                gone.add(field.getLabel());
             }
+        }
+        if (!gone.isEmpty()) { // Without it the letter would be made, and nobody would notice what it lacks.
+            throw new IllegalStateException("The app no longer has the data for " + String.join(", ", gone)
+                    + ". An administrator has to check the letter " + letter.getName() + ".");
         }
         return LetterData.collect(links, new MendixObject(context, subject), language, zone);
     }
