@@ -47,7 +47,7 @@ function show(app: MendixApp, name: string, bundle: Bundle): void {
     const help = add(result, 'p', 'Need help with the points below? ', 'note');
     Object.assign(add(help, 'a', 'Epistola offers support'), { href: SUPPORT_URL, target: '_blank', rel: 'noopener noreferrer' });
     help.append(': ');
-    Object.assign(add(help, 'a', SUPPORT_EMAIL), { href: `mailto:${encodeURIComponent(SUPPORT_EMAIL).replace('%40', '@')}` });
+    Object.assign(add(help, 'a', SUPPORT_EMAIL), { href: `mailto:${SUPPORT_EMAIL.replaceAll('+', '%2B')}` });
   }
   for (const document of documents) {
     const card = add(result, 'section');
