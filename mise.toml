@@ -39,7 +39,11 @@ run = "module/test-app.sh stop"
 
 [tasks.screenshots]
 description = "Make the pictures in docs/images again, from a fresh test app"
-run = ["module/test-app.sh stop", "module/test-app.sh start", "node module/test/screenshots.ts"]
+run = ["module/test-app.sh stop", "module/test-app.sh start", "node module/test/screenshots.ts", "node module/marketplace/cover.ts"]
+
+[tasks.marketplace]
+description = "Collect what the Mendix Marketplace asks for in module/build/marketplace (docs/marketplace.md)"
+run = "module/marketplace.sh"
 
 [tasks."test:module"]
 description = "Tests in the test app; starts it if needed"

@@ -1,20 +1,24 @@
-# Licences in the module, for the Marketplace
+# Licences in the Epistola module for Mendix
 
-Mendix wants to know [which licences a module holds](https://docs.mendix.com/appstore/submit-content/oss-compliance/), and asks for a
-justification when one is copyleft. This is the text to submit. Check the versions against the package first.
+What the module package holds, and under which licence. The package has this text as `licensing.txt`, and the full licences in
+`license.txt`, `notice.txt` and `third-party-licenses.txt`.
 
 ## Components
 
 | Component | Licence |
 | --- | --- |
-| Epistola for Mendix: the module itself | Apache-2.0 |
+| The module itself, by Epistola Nederland B.V. | Apache-2.0 |
 | `app.epistola.contract:client-java` | **EUPL-1.2** |
 | `com.fasterxml.jackson`: `jackson-core`, `jackson-databind`, `jackson-annotations`, `jackson-datatype-jsr310` | Apache-2.0 |
 | `org.jsoup:jsoup` | MIT |
+| The widget *Combo box*, by Mendix, which Mendix adds because a page of the module uses it | Apache-2.0 |
+| Libraries in that widget | MIT, 0BSD and Apache-2.0 |
 
-The package holds the full texts in `license.txt`, `notice.txt` and `third-party-licenses.txt`.
+Nothing is under the GPL, AGPL, LGPL or MPL.
 
 ## Disclosure of the EUPL-1.2 component
+
+Mendix asks for a [justification](https://docs.mendix.com/appstore/submit-content/oss-compliance/) when a licence is copyleft.
 
 **Which.** The Epistola Java Client, under the European Union Public Licence 1.2. This is an open source licence of the European
 Commission, approved by the Open Source Initiative. Source: https://github.com/epistola-app/epistola-contract.

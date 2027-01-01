@@ -6,8 +6,8 @@ Lets a Mendix app make its documents with [Epistola](https://github.com/epistola
   Employees use it at once, and a process can make it by itself. [How it works](docs/letters.md).
 - **The old Document Templates**, which Mendix removes in version 12, converted. [How it works](docs/module.md).
 
-> **Status: works, not released.** A real Mendix 11.12 app converts its templates and makes its PDFs with the module, against
-> a local Epistola Suite 2.2.2. No customer uses it yet. See
+> **Status: works, not released.** Real Mendix 11.12 and 11.18 apps convert their templates and make their PDFs with the module,
+> against a local Epistola Suite 2.2.2. No customer uses it yet. See
 > [`docs/open-questions.md`](docs/open-questions.md).
 
 ![A policy in a Mendix app, with the letters that Epistola made for it](docs/images/policy.png)
@@ -88,6 +88,11 @@ continue as an employee or as an administrator, and [this walk](module/README.md
 a few minutes. It needs [mise](https://mise.jdx.dev) and Podman, but no Studio Pro, account or key. The first time takes longer,
 because it downloads about 800 MB from Mendix; using that means accepting [their agreement](module/README.md#commands).
 
+## Support
+
+support+mendix@epistola.app, or [epistola.app](https://epistola.app). A bug or an idea can also be an
+[issue](https://github.com/epistola-app/epistola-mendix-app/issues).
+
 ## Developing
 
 ```bash
@@ -97,9 +102,10 @@ mise run format
 mise run module        # build the module package
 mise run test:module   # the module in a running Mendix app
 mise run screenshots   # the pictures in docs/images
+mise run marketplace   # everything for the Mendix Marketplace
 ```
 
-[`module/README.md`](module/README.md) explains the last two. `test:module` also runs the connector tests that need a running
+[`module/README.md`](module/README.md) explains the last four, and [`docs/marketplace.md`](docs/marketplace.md) how to publish. `test:module` also runs the connector tests that need a running
 Epistola; `mise run test` skips those. Both need `pdftotext`.
 
 Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before you open a pull request, and [`SECURITY.md`](SECURITY.md) to report a
@@ -108,10 +114,11 @@ vulnerability. Never attach a real app: an `.mpr` file holds its owner's model.
 ## Licence
 
 Copyright 2026 Epistola Nederland B.V. Everything here is under the [Apache License 2.0](LICENSE), and free to use
-([ADR 0007](docs/adr/0007-apache-2.md)), except the font of the test app: [Figtree](https://github.com/erikdkennedy/figtree) has the
-[SIL Open Font License](LICENSES/OFL-1.1.txt). Epistola Suite has a licence of its own.
+([ADR 0007](docs/adr/0007-apache-2.md)), except two fonts under the [SIL Open Font License](LICENSES/OFL-1.1.txt):
+[Figtree](https://github.com/erikdkennedy/figtree) in the test app, and
+[Space Grotesk](https://github.com/floriankarsten/space-grotesk) on the cover for the Marketplace. Epistola Suite has a licence of its own.
 
-The module package also holds libraries: Jackson, jsoup, and Epistola's Java client. That client is under the EUPL-1.2
+The module package also holds libraries: Jackson, jsoup, and Epistola's Java client, and a widget by Mendix. That client is under the EUPL-1.2
 ([what that means for an app](docs/marketplace-licences.md)). All licences are in `third-party-licenses.txt` in the package.
 
 Epistola for Mendix is made by Epistola Nederland B.V. and is not a product of Mendix. Mendix is a trademark of its owner.

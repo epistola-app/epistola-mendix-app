@@ -2,7 +2,6 @@
 # Runs in the toolbox container; build.sh starts it. Works on the disk of the container, because a Mendix app has
 # thousands of small files, and copies only the results to /build.
 set -eu
-VERSION=11.12
 PACKAGE=/build/package/Epistola.mpk
 export GRADLE_USER_HOME=/build/gradle
 mkdir -p /work /build/package "$GRADLE_USER_HOME/init.d"
@@ -34,7 +33,7 @@ change() { # label, script...: runs the scripts on the app in this folder as one
 }
 
 new_app() { # name
-  timed "$1-create" mendix app create --target-version "$VERSION" --app-name "$1" --output-dir "/work/$1"
+  timed "$1-create" mendix app create --target-version "$MENDIX_VERSION" --app-name "$1" --output-dir "/work/$1"
   cd "/work/$1"
 }
 
@@ -52,16 +51,19 @@ module() {
     }
   done
   timed module-export mendix script run ./*.mpr -e "(export-module! 'Epistola \"/build/package\" 'replace)"
-  add_licences
 }
 
-# The Marketplace wants the licences in the package. Those of the libraries come out of the libraries themselves.
-add_licences() {
-  mkdir -p /work/licences/libraries
+# The Marketplace wants a README and the licences in the package. Those of the libraries come out of the libraries themselves.
+# Also for a package that Studio Pro exported from an app with this module.
+add_texts() {
+  mkdir -p /work/licences/libraries /work/licences/widgets
   cd /work/licences
   cp /LICENSE license.txt
   cp /NOTICE notice.txt
+  cp /licensing.md licensing.txt
+  cp /package-readme.md README.md
   unzip -qj "$PACKAGE" 'vendorlib/*' -d libraries
+  unzip -qj "$PACKAGE" 'widgets/*' -d widgets
   (cd libraries && sha256sum * | sort -k 2) >libraries.sha256
   sort -k 2 /build/libraries.sha256 | diff - libraries.sha256 || {
     echo "Mendix downloaded other libraries (>) than those that the connector was tested with (<)." >&2
@@ -82,7 +84,14 @@ add_licences() {
       fi
     done
   done >third-party-licenses.txt
-  jar --update --no-manifest --file "$PACKAGE" license.txt notice.txt third-party-licenses.txt
+  # Mendix adds the widgets that the pages use. They list the libraries in them, with their licences.
+  for widget in widgets/*.mpk; do
+    for text in License.txt dependencies.txt; do
+      printf '\n================ %s: %s\n\n' "$(basename "$widget")" "$text"
+      unzip -p "$widget" "$text" || { echo "$widget holds no $text; find out which licence it has." >&2; exit 1; }
+    done
+  done >>third-party-licenses.txt
+  jar --update --no-manifest --file "$PACKAGE" README.md license.txt licensing.txt notice.txt third-party-licenses.txt
 }
 
 test_app() {
@@ -103,8 +112,19 @@ test_app() {
   tar -C /work -cf /build/Insurer.tar.new Insurer && mv /build/Insurer.tar.new /build/Insurer.tar
 }
 
+# What Mendix itself finds in the module: errors, warnings, deprecations, and its best practices and security recommendations.
+review() {
+  tar -C /work -xf /build/Insurer.tar
+  cd /work/Insurer
+  mendix app check ./*.mpr --warnings --deprecations --best-practice --info --enable-security-recommendations --module-names Epistola \
+    >/build/review.txt || [ $? = 1 ] # 1: it found something, which is in the file.
+}
+
 run_app() { # serves the test app with the converted documents
   tar -C /work -xf /build/Insurer.tar
+  # Its own copy: Gradle keeps the folder locked for as long as the app runs, and then the module could not be built.
+  cp -R "$GRADLE_USER_HOME" /work/gradle
+  export GRADLE_USER_HOME=/work/gradle
   cd /work/Insurer
   mkdir -p resources
   cp -R /build/converted/resources/. resources/
@@ -112,7 +132,9 @@ run_app() { # serves the test app with the converted documents
 }
 
 case "${1:-module}" in
-  module) module ;;
+  module) module; add_texts ;;
+  add-texts) add_texts ;;
+  review) review ;;
   test-app) test_app ;;
   run-app) run_app ;;
   new-mappings) cp -R /build/converted/resources/. /work/Insurer/deployment/model/resources/ ;;

@@ -22,7 +22,8 @@ what is not proven.
   Epistola's Java client, under the EUPL ([ADR 0009](docs/adr/0009-the-official-client.md)). Never copy its code to here: change
   it in epistola-contract. Gradle accepts it only with Epistola's signature (`connector/gradle/verification-metadata.xml`); never
   turn that off. A new library also goes in [`docs/marketplace-licences.md`](docs/marketplace-licences.md).
-- **Only `EpistolaDocuments` knows the client.** Its `VERSION` is that of the module; raise both at a release.
+- **Only `EpistolaDocuments` knows the client.** Its `VERSION` is that of the module; raise both at a release, and the version in
+  `connector/build.gradle.kts` ([how to publish](docs/marketplace.md)).
 - **Never commit a real app.** `.mpr` files hold customers' models. Tests use the fictional app in `converter/test/demo-app.ts`.
 - **The mapping is a contract** between converter and connector. Raise `formatVersion` in both when it changes, and copy
   the new demo mappings to `connector/src/test/resources/epistola/`.
@@ -32,7 +33,7 @@ what is not proven.
 ## Commands
 
 `mise run test`, `mise run lint`, `mise run format`, `mise run page`, `mise run module`, `mise run test-app` to try the module by
-hand, and `mise run test:module` ([how](module/README.md)). Run `test:module` after any change to the converter, the connector
+hand, `mise run marketplace`, and `mise run test:module` ([how](module/README.md)). Run `test:module` after any change to the converter, the connector
 or the module.
 
 ## Conventions
