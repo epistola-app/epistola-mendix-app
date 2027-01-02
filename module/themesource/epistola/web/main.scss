@@ -245,3 +245,94 @@
     border-color: var(--brand-primary);
   }
 }
+
+// What the administrator still has to arrange.
+.epistola-notice {
+  margin-bottom: 16px;
+  padding: 16px 20px;
+  border-left: 4px solid var(--brand-warning);
+  border-radius: var(--border-radius-default, 8px);
+  background: color-mix(in srgb, var(--brand-warning) 12%, transparent);
+
+  h4,
+  p {
+    margin: 0;
+  }
+
+  p {
+    margin-top: 4px;
+  }
+}
+
+// Epistola's form, over the page that the employee is on. At 1024 pixels, the form has its preview next to the fields.
+.epistola-form {
+  width: min(1360px, 96vw);
+  max-width: none;
+  height: 94vh;
+  height: 94dvh;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--border-radius-default, 8px);
+  background: var(--bg-color-secondary, #fff);
+  overflow: hidden;
+
+  &[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  &::backdrop {
+    background: rgb(0 0 0 / 60%);
+  }
+
+  iframe {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    border: 0;
+  }
+}
+
+.epistola-form-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 8px 20px;
+  border-bottom: 1px solid var(--border-color-default);
+
+  h2 {
+    margin: 0;
+    font-size: var(--font-size-h4, 18px);
+  }
+}
+
+.epistola-form-close.btn {
+  min-width: 40px;
+  border: 0;
+  background: none;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.epistola-form-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 20px;
+  border-block: 1px solid var(--border-color-default);
+
+  &[hidden] {
+    display: none;
+  }
+
+  p {
+    flex: 1 1 320px;
+    margin: 0;
+  }
+
+  .btn {
+    margin: 0;
+  }
+}

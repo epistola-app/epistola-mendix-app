@@ -31,6 +31,7 @@ Epistola. A new conversion does not contain those changes, so from then on chang
 | `Epistola.Registry` | Registry of the catalog. Empty for the default of the server |
 | `Epistola.Namespace`, `Epistola.Catalog` | Where the catalog is |
 | `Epistola.TimeoutInSeconds` | How long a microflow waits for one document. Default 60 |
+| `Epistola.FormInPopup` | Only for [letters](letters.md#a-page-or-a-pop-up): whether employees complete them in a pop-up of the app. Default `false` |
 
 ## Using it in a microflow
 

@@ -5,11 +5,16 @@
 #   test-app.sh stop    stop both and remove their data
 #   test-app.sh build   only build what changed
 # Settings, all optional: TEST_APP_PORT and EPISTOLA_PORT; TEST_APP_NAME, for a second one next to it from another working copy;
-# and TEST_APP_MENDIX, to run the module in another version of Mendix than it is made with, such as 11.18.
+# TEST_APP_MENDIX, to run the module in another version of Mendix than it is made with, such as 11.18; and TEST_APP_POPUP=true, to
+# complete letters in a pop-up. That needs an Epistola newer than 2.2.2 (EPISTOLA_SUITE_IMAGE).
 set -eu
 cd "$(dirname "$0")"
 export TEST_APP_PORT="${TEST_APP_PORT:-4180}" EPISTOLA_PORT="${EPISTOLA_PORT:-4181}"
-export TEST_APP_URL="http://127.0.0.1:$TEST_APP_PORT" EPISTOLA_URL="http://127.0.0.1:$EPISTOLA_PORT"
+export TEST_APP_POPUP="${TEST_APP_POPUP:-false}"
+# For a page of Epistola, two names, as in real life: browsers treat them as two sites. In a pop-up that takes https, or one name.
+HOST=127.0.0.1
+[ "$TEST_APP_POPUP" != true ] || HOST=localhost
+export TEST_APP_URL="http://$HOST:$TEST_APP_PORT" EPISTOLA_URL="http://127.0.0.1:$EPISTOLA_PORT"
 export EPISTOLA_IMPORT_KEY=epk_demo_000000000000000000000000000000000000
 export TEST_APP_MENDIX="${TEST_APP_MENDIX:-}"
 NAME="${TEST_APP_NAME:-epistola-mendix-test}"
@@ -71,6 +76,9 @@ start() {
   # Epistola's form only goes back to addresses that it knows. By hand: Settings, Applications, Form return addresses.
   podman exec "${NAME}_postgres_1" psql -q -U epistola -d epistola -c \
     "update applications set allowed_return_urls = '{$TEST_APP_URL}' where tenant_key = 'demo'"
+  [ "$TEST_APP_POPUP" != true ] || podman exec "${NAME}_postgres_1" psql -q -U epistola -d epistola -c \
+    "update applications set allowed_embed_origins = '{$TEST_APP_URL}' where tenant_key = 'demo'" 2>/dev/null ||
+    echo "This Epistola is too old for a pop-up. The app says so under Letters."
   if running; then
     podman exec "$APP" sh /module/scripts/in-container.sh new-mappings
   else

@@ -30,6 +30,17 @@
   '("New letter" "Nieuwe brief") '("Opening the letter…" "De brief wordt geopend…")
   '("Choose a letter. You can complete and check it before it is made." "Kies een brief. Je kunt hem aanvullen en controleren voordat hij wordt gemaakt.")
   '("No letters to choose yet. An administrator of this app adds them." "Er zijn nog geen brieven om te kiezen. Een beheerder van deze app voegt ze toe.")
+  ;; Where the form opens
+  '("On a page of Epistola" "Op een pagina van Epistola") '("In a pop-up of the app" "In een pop-up van de app")
+  '("Epistola does not allow a pop-up" "Epistola staat geen pop-up toe") '("This Epistola is too old for a pop-up" "Deze Epistola is te oud voor een pop-up")
+  '("The app is not on https" "De app heeft geen https") '("Epistola does not answer" "Epistola geeft geen antwoord")
+  '("Letters do not open in a pop-up yet" "Brieven gaan nog niet open in een pop-up")
+  '("Epistola does not allow it for this app. In Epistola, add {1} to the form embedding addresses of the application that the API key belongs to. Epistola itself needs a public address with https."
+    "Epistola staat het niet toe voor deze app. Voeg in Epistola {1} toe aan de inbedadressen van formulieren van de applicatie waar de API-sleutel bij hoort. Epistola zelf heeft een openbaar adres met https nodig.")
+  '("This version of Epistola cannot do that. Update Epistola." "Deze versie van Epistola kan dat niet. Werk Epistola bij.")
+  '("This app is on {1}. Browsers only allow it when the app has an address with https." "Deze app staat op {1}. Browsers staan het alleen toe als de app een adres met https heeft.")
+  '("Epistola does not answer. The log of this app says why." "Epistola geeft geen antwoord. In het logboek van deze app staat waarom.")
+  '("Until then, employees complete letters on a page of Epistola, and come back here." "Tot die tijd vullen medewerkers brieven aan op een pagina van Epistola, en komen ze daarna hier terug.")
   ;; What can go wrong
   '("First choose what this letter is about. Without that, nobody would find it." "Kies eerst waar deze brief over gaat. Anders vindt niemand hem.")
   '("This letter could not be started. {1}" "Deze brief kon niet worden gestart. {1}")

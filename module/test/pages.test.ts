@@ -5,11 +5,19 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { after, before, describe, it } from 'node:test';
-import { ADMINISTRATOR, EMPLOYEE, signIn, signOut, speak, type Page } from './browser.ts';
+import { ADMINISTRATOR, APP, EMPLOYEE, signIn, signOut, speak, type Page } from './browser.ts';
 
 const LETTER = 'Confirmation of cancellation';
 const COPY = 'Second welcome';
 const CUSTOMER = 'Tess van Leeuwen';
+const POPUP = process.env.TEST_APP_POPUP === 'true'; // Where employees complete a letter: in the app, or on a page of Epistola.
+
+/** What an administrator of Epistola does under Settings, Applications, Form embedding addresses. */
+function allow(origin: string): void {
+  const change = `update applications set allowed_embed_origins = '{${origin}}' where tenant_key = 'demo'`;
+  const database = `${process.env.TEST_APP_NAME ?? 'epistola-mendix-test'}_postgres_1`;
+  execFileSync('podman', ['exec', database, 'psql', '-q', '-U', 'epistola', '-d', 'epistola', '-c', change]);
+}
 
 describe('the pages', () => {
   let administrator: Page;
@@ -54,11 +62,22 @@ describe('the pages', () => {
       }
     }
 
+    /** Epistola's form, wherever it is. */
+    const form = () => (POPUP ? employee.frameLocator('dialog.epistola-form iframe') : employee);
+
+    /** Goes away from a form without an answer. */
+    async function leave(): Promise<void> {
+      if (!POPUP) return void (await employee.goBack());
+      await employee.getByText('Opening the letter…').last().waitFor({ state: 'hidden' });
+      await employee.getByRole('button', { name: 'Close', exact: true }).click();
+      await employee.getByRole('button', { name: 'Close the letter' }).click();
+    }
+
     /** Chooses the letter for a policy, and waits for the form of Epistola. */
     async function start(newLetter = 'New letter'): Promise<void> {
       await employee.getByRole('button', { name: newLetter }).click();
       await employee.getByRole('button', { name: LETTER }).dblclick(); // Once too often, as people do. It starts one letter.
-      await employee.getByLabel('Reason').waitFor();
+      await form().getByLabel('Reason').waitFor();
     }
 
     const document = (letter: string, status = '') => employee.locator('.mx-name-documentLine').filter({ hasText: letter }).filter({ hasText: status });
@@ -162,10 +181,10 @@ describe('the pages', () => {
     it('ask the employee for the rest, and come back to the policy', async () => {
       const policy = await employee.getByRole('heading', { level: 1 }).innerText();
       await start();
-      assert.equal(await employee.getByLabel('Full name').inputValue(), CUSTOMER);
-      assert.equal(await employee.getByLabel('Last day of the policy').inputValue(), '2027-01-04');
-      await employee.getByLabel('Reason').fill('You moved abroad');
-      await employee.getByRole('button', { name: 'Submit' }).click();
+      assert.equal(await form().getByLabel('Full name').inputValue(), CUSTOMER);
+      assert.equal(await form().getByLabel('Last day of the policy').inputValue(), '2027-01-04');
+      await form().getByLabel('Reason').fill('You moved abroad');
+      await form().getByRole('button', { name: 'Submit' }).click();
       await document(LETTER, 'Done').waitFor();
       assert.equal(await employee.getByRole('heading', { level: 1 }).innerText(), policy);
       const text = await open(LETTER);
@@ -175,7 +194,7 @@ describe('the pages', () => {
 
     it('can wait, and can be cancelled', async () => {
       await start();
-      await employee.goBack();
+      await leave();
       await document(LETTER, 'To be completed').waitFor();
       const policy = await employee.getByRole('heading', { level: 1 }).innerText();
       await employee.getByRole('button', { name: 'Policies' }).click();
@@ -183,8 +202,8 @@ describe('the pages', () => {
       await waiting.getByRole('button', { name: 'Continue' }).waitFor();
       await employee.goBack();
       await document(LETTER).getByRole('button', { name: 'Continue' }).click();
-      await employee.getByLabel('Reason').waitFor();
-      await employee.getByRole('button', { name: 'Cancel' }).click();
+      await form().getByLabel('Reason').waitFor();
+      await form().getByRole('button', { name: 'Cancel' }).click();
       await document(LETTER, 'Cancelled').waitFor();
       assert.deepEqual(await documents(), [`${LETTER}: Cancelled`, `${LETTER}: Done`, 'Welcome letter: Done']);
     });
@@ -192,10 +211,35 @@ describe('the pages', () => {
     it('open the form in the language of the employee', async () => {
       await speak(employee, 'Nederlands');
       await start('Nieuwe brief');
-      await employee.getByRole('button', { name: 'Verzenden' }).waitFor();
-      await employee.getByRole('button', { name: 'Annuleren' }).click();
+      await form().getByRole('button', { name: 'Verzenden' }).waitFor();
+      await form().getByRole('button', { name: 'Annuleren' }).click();
       await employee.getByRole('button', { name: 'Nieuwe brief' }).waitFor();
       await speak(employee, 'English');
+    });
+
+    it('open as a page until Epistola allows a pop-up, and the administrator reads why', { skip: !POPUP }, async () => {
+      const notice = administrator.getByText('Letters do not open in a pop-up yet');
+      const visitLetters = async () => {
+        await administrator.goto(APP);
+        await administrator.getByRole('menuitem', { name: 'Letters' }).last().click();
+        await administrator.getByRole('listitem').filter({ hasText: 'Welcome letter' }).waitFor();
+      };
+      allow('');
+      try {
+        await visitLetters();
+        await notice.waitFor();
+        await administrator.getByText(`In Epistola, add ${APP} to the form embedding addresses`).waitFor();
+        await employee.getByRole('button', { name: 'New letter' }).click();
+        await employee.getByRole('button', { name: LETTER }).click();
+        await employee.getByLabel('Reason').waitFor(); // Of the page itself, not of a frame.
+        await employee.getByRole('button', { name: 'Cancel' }).click();
+        await employee.getByRole('button', { name: 'New letter' }).waitFor();
+      } finally {
+        allow(APP);
+      }
+      await visitLetters();
+      await administrator.waitForLoadState('networkidle');
+      assert.equal(await notice.count(), 0);
     });
   });
 

@@ -10,7 +10,7 @@
     "epistola-mendix": "./src/cli.ts"
   },
   "scripts": {
-    "test": "node --test 'test/*.test.ts'",
+    "test": "node --test 'test/*.test.ts' ../module/test/show-form.test.ts",
     "typecheck": "tsc",
     "format": "prettier --write . ../module/test ../module/test-app",
     "lint": "prettier --check . ../module/test ../module/test-app",
