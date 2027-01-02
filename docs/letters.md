@@ -39,6 +39,31 @@ On the Epistola server, 2.2.2 or newer:
 
 Letters in a process need none of these three.
 
+## A page or a pop-up
+
+By default, employees go to a page of Epistola to complete a letter, and come back. Set the constant `Epistola.FormInPopup` to `true`
+to show the form in a pop-up of the app instead: they stay on their page, and its list of documents follows by itself. You choose per
+environment, and change nothing in your pages.
+
+A pop-up also needs:
+
+| What | Where | Without it |
+| --- | --- | --- |
+| A version of Epistola that can do this, newer than 2.2.2 | The Epistola server | *Letters* says so |
+| The app on https | The app | *Letters* says so |
+| The address of the app under *Form embedding addresses* of the application that the API key belongs to, such as `https://app.example.com` | Epistola, *Settings*, *Applications* | *Letters* says so, with the address to add |
+| Epistola's public address on https | `epistola.generation.interactive.public-base-url` | *Letters* says so |
+| Epistola in `frame-src`, if the app has a [content security policy](https://docs.mendix.com/howto/security/csp/) | The headers of the app | The log of the app says so |
+
+Nobody has to wait for that: until it is complete, letters open as a page, and *Letters* tells the administrator what is missing. On a
+screen narrower than 768 pixels, such as a phone, letters always open as a page.
+
+When the app is on the internet and Epistola only on your own network, Chrome and Edge ask each employee for permission once. The
+browser policy `LocalNetworkAccessAllowedForUrls` gives it for everybody.
+
+**On your own computer**, with the app in Studio Pro on `http://localhost:8080`, Epistola needs
+`epistola.generation.interactive.allow-http-localhost`, and an address on `localhost` too.
+
 ## For every new letter: the administrator
 
 ![The letters of the app, and which of them employees can choose](images/letters.png)
@@ -62,7 +87,7 @@ the template again. Until then an employee sees a new field in the form, and a p
 ![Epistola's form, with the letter next to it](images/letter-form.png)
 
 *New letter*, choose one, and Epistola's form opens with what the app knows. The employee completes it, looks at the preview and
-presses *Submit*. They come back to the policy, where the PDF appears within seconds. Who leaves halfway can continue from the
+presses *Submit*. They come back to the policy, where the PDF appears within seconds. In a pop-up, they never left it. Who leaves halfway can continue from the
 list, for as long as the form is open (a day, unless the server says otherwise).
 
 What the employee types goes in the letter, not in the app.
@@ -101,6 +126,9 @@ says so. It also raises one when the app no longer has data that the letter need
 | `Check this letter: the app no longer has the data for …`, `The app no longer has the data for …` | An attribute was removed or renamed, or has another type. Choose another source |
 | `It does not wait to be completed any more` | The form was closed, or the letter was completed in another tab. Look at the list again |
 | `Epistola no longer has this document` | It waited too long. Start again |
+| `Letters do not open in a pop-up yet` | The notice says what is missing ([a page or a pop-up](#a-page-or-a-pop-up)) |
+| `… did not open in a pop-up (blocked)`, in the log | Add Epistola to `frame-src` in the content security policy of the app |
+| `… did not open in a pop-up (silent)`, in the log | The browser of this employee cannot reach Epistola, or did not get permission for it |
 | `Epistola answered 400 … is not an allowed address` | Add the address of the app to the *Form return addresses* in Epistola |
 
 ## Not yet

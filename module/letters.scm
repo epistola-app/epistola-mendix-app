@@ -21,6 +21,7 @@
     (Source (attributes (Path String unlimited) (Label String unlimited) (Kind String 20) (Available Boolean (default "true"))))
     (TemplateOption (attributes (Registry String 200) (Namespace String 200) (Catalog String 200) (Template String 200)
                                 (Name String 200) (Description String unlimited)) (persistable #f))
+    (FormCheck (attributes (Place Enumeration Epistola.FormPlace (default "Page")) (Address String unlimited)) (persistable #f))
     (Document (attributes (LetterName String 200) (Status Enumeration Epistola.DocumentStatus (default "Started"))
                           (RequestId String 36) (Problem String unlimited) (CheckedAt DateTime))
               (generalization System.FileDocument)))
@@ -30,7 +31,10 @@
     (LetterField_Source Epistola.LetterField Epistola.Source)
     (Source_Subject Epistola.Source Epistola.Subject))
    (enumerations
-    (DocumentStatus Started (Waiting "To be completed") (Busy "Being made") Done Cancelled Failed))))
+    (DocumentStatus Started (Waiting "To be completed") (Busy "Being made") Done Cancelled Failed)
+    ;; All but Popup mean that the form opens as a page; the last four although the app asks for a pop-up.
+    (FormPlace (Page "On a page of Epistola") (Popup "In a pop-up of the app") (NotAllowed "Epistola does not allow a pop-up") (NotSupported "This Epistola is too old for a pop-up")
+               (NoHttps "The app is not on https") (Unknown "Epistola does not answer")))))
 (change-association! 'Epistola.LetterField_Letter '(child-delete-behavior delete-me-and-references))
 (change-association! 'Epistola.Source_Subject '(child-delete-behavior delete-me-and-references))
 
@@ -46,6 +50,7 @@
 (document! 'LetterField "A field that the template asks for. Without a source, the employee fills it in.")
 (document! 'Subject "An entity of this app that letters can be about. The module finds them: an entity that a specialization of Document refers to.")
 (document! 'Source "An attribute or a list that a letter about a subject can show. Found in the domain model, not made by hand.")
+(document! 'FormCheck "Where employees complete a letter that they start at this address of the app.")
 (document! 'Document "A document made with Epistola. Give it a specialization in your own module, with an association to what the documents are about and with access rules of its own.")
 
 ;; Java, because this is about the model of the app itself, or about Epistola.
@@ -64,6 +69,8 @@
 (action! 'StartDocument '((Letter (Object Epistola.Letter)) (Document (Object Epistola.Document)) (ReturnTo String)) 'String
  "Sends what the app knows to Epistola, and gives the address of the form where the employee completes the document.")
 (action! 'ContinueDocument '((Document (Object Epistola.Document))) 'String "A fresh address of the form of a document that still waits for its employee.")
+(action! 'CheckForm '((Page String)) '(Object Epistola.FormCheck)
+ "Whether the form of a letter opens in a pop-up on this page of the app, as the constant FormInPopup asks; and if not, what is missing.")
 (action! 'UpdateDocuments '((Documents (List (type-parameter Entity)))) '(List (type-parameter Entity))
  "Asks Epistola how far these documents are and stores the PDFs that are ready, waiting a few seconds for what is being made. Gives the documents as they are then. Use it in the microflow that lists the documents of an object."
  '((type-parameters Entity)) '(toolbox "Update documents from Epistola" "Epistola"))
@@ -72,6 +79,8 @@
 (document! 'CurrentAddress "The address of the page that the user is on, to come back to.")
 (create-javascript-action! 'Epistola '(javascript-action OpenAddress (parameters (Address String)) (returns Void) (platform web)))
 (document! 'OpenAddress "Leaves the app for another address, in the same tab.")
+(create-javascript-action! 'Epistola '(javascript-action ShowForm (parameters (Address String) (Title String)) (returns String) (platform web)))
+(document! 'ShowForm "Shows the form of a letter in a pop-up, and waits until the employee is done with it. Gives 'submitted', 'cancelled', 'expired' or 'session-ended' as Epistola says it; 'left' when the employee closed the pop-up; or why the letter should open as a page: 'page', 'blocked' or 'silent'.")
 
 ;; The administrator: a list of letters, and per letter where its fields get their data.
 (define (flow! . definition) (create-microflow! 'Epistola definition))
@@ -243,6 +252,15 @@
 (set-widget! (widget 'Epistola.TemplateOption_Select 'templates) '(pageSize 500))
 (set-widget! (widget 'Epistola.TemplateOption_Select 'templateDescription) '(visible "$currentObject/Description != empty"))
 
+;; Where the form opens. The app builder asks for a pop-up with a constant, and the administrator sees what that still needs.
+(flow! 'microflow 'SUB_Form_Check '(parameter Page String) '(returns Epistola.FormCheck)
+  '(1 java-action Epistola.CheckForm (Page "$Page") (result Check))
+  '(2 end "$Check"))
+(flow! 'nanoflow 'DS_FormCheck '(returns Epistola.FormCheck)
+  '(1 javascript-action Epistola.CurrentAddress (result Here))
+  '(2 call Epistola.SUB_Form_Check (Page "$Here") (result Check))
+  '(3 end "$Check"))
+
 ;; The template may have a new version, with other fields.
 (flow! 'microflow 'ACT_Letter_Edit '(parameter Letter Epistola.Letter)
   '(1 call Epistola.SUB_Letter_Refresh (Letter "$Letter"))
@@ -261,6 +279,15 @@
              (action-button addLetter "Add a letter" (show-page-action Epistola.TemplateOption_Select) primary)
              (class "epistola-actions"))
            (class "epistola-header"))
+         '(data-view formCheck (nanoflow-source Epistola.DS_FormCheck)
+           (container formNotice
+             (dynamic-text formNoticeHeading "Letters do not open in a pop-up yet" h4)
+             (dynamic-text formNotAllowed "Epistola does not allow it for this app. In Epistola, add {1} to the form embedding addresses of the application that the API key belongs to. Epistola itself needs a public address with https." Epistola.FormCheck.Address paragraph)
+             (dynamic-text formNotSupported "This version of Epistola cannot do that. Update Epistola." paragraph)
+             (dynamic-text formNoHttps "This app is on {1}. Browsers only allow it when the app has an address with https." Epistola.FormCheck.Address paragraph)
+             (dynamic-text formUnknown "Epistola does not answer. The log of this app says why." paragraph)
+             (dynamic-text formUntilThen "Until then, employees complete letters on a page of Epistola, and come back here." paragraph (class "epistola-quiet"))
+             (class "epistola-notice")))
          '(list-view letters (microflow-source Epistola.DS_Letter_All)
            (container letterRow
              (container letterText
@@ -278,6 +305,10 @@
            (class "epistola-list"))
          '(dynamic-text noLetters "No letters yet. Add the first one." paragraph (class "epistola-empty"))))))
 (set-widget! (widget 'Epistola.Letter_Overview 'letters) '(pageSize 500))
+(set-widget! (widget 'Epistola.Letter_Overview 'formNotice)
+  '(visible "$currentObject/Place != Epistola.FormPlace.Page and $currentObject/Place != Epistola.FormPlace.Popup"))
+(for-each (lambda (entry) (set-widget! (widget 'Epistola.Letter_Overview (car entry)) (list 'visible-when 'Epistola.FormCheck.Place (cadr entry))))
+  '((formNotAllowed NotAllowed) (formNotSupported NotSupported) (formNoHttps NoHttps) (formUnknown Unknown)))
 (set-widget! (widget 'Epistola.Letter_Overview 'overviewOffered) '(visible-when Epistola.Letter.Offered true))
 (set-widget! (widget 'Epistola.Letter_Overview 'overviewNotOffered) '(visible-when Epistola.Letter.Offered false))
 (ask-first! (widget 'Epistola.Letter_Overview 'deleteLetter) "Delete this letter? Documents that were made with it stay." "Delete")
@@ -298,17 +329,48 @@
   '(3 log error "'Epistola'" "{1} could not be continued: {2}" "$Document/LetterName" "$latestError/Message")
   '(4 show-message error "This letter could not be opened. {1}" "$latestError/Message")
   '(5 end "empty"))
+
+;; In a pop-up, the employee never leaves the page, so its list has to hear how the letter went.
+(flow! 'microflow 'SUB_Document_Refresh '(parameter Document Epistola.Document)
+  '(1 retrieve Documents (from Epistola.Document) (where "[id = $Document]"))
+  '(2 java-action Epistola.UpdateDocuments (Documents "$Documents") (result Updated))
+  '(3 retrieve Fresh (from Epistola.Document) (where "[id = $Document]") (first))
+  '(4 commit Fresh (refresh)))
+;; A link works once, and the pop-up may have used it. The log gets what only the browser of the employee noticed.
+(flow! 'microflow 'SUB_Document_Page '(parameter Document Epistola.Document) '(parameter Reason String) '(returns String)
+  '(1 decision "$Reason = 'page'" (true 3) (false 2) (caption "By choice?"))
+  '(2 log warning "'Epistola'" "{1} did not open in a pop-up ({2}), and opens as a page. Blocked: the content security policy of this app has to allow Epistola in frame-src. Silent: the browser of the employee could not reach Epistola, or refused its form." "$Document/LetterName" "$Reason")
+  '(3 merge)
+  '(4 call Epistola.SUB_Document_Continue (Document "$Document") (result Address))
+  '(5 end "$Address"))
+(flow! 'nanoflow 'SUB_Document_Popup '(parameter Document Epistola.Document) '(parameter Address String) '(parameter Title String)
+  '(1 javascript-action Epistola.ShowForm (Address "$Address") (Title "$Title") (result Outcome))
+  '(2 decision "$Outcome = 'page' or $Outcome = 'blocked' or $Outcome = 'silent'" (true 3) (false 6) (caption "As a page?"))
+  '(3 call Epistola.SUB_Document_Page (Document "$Document") (Reason "$Outcome") (result Fresh))
+  '(4 decision "$Fresh != empty and $Fresh != ''" (true 5) (false 6) (caption "Still waiting?"))
+  '(5 javascript-action Epistola.OpenAddress (Address "$Fresh") (goto 7))
+  '(6 merge)
+  '(8 call Epistola.SUB_Document_Refresh (Document "$Document") (goto 7))
+  '(7 end))
 (flow! 'nanoflow 'ACT_Document_Start '(parameter Letter Epistola.Letter) '(parameter Document Epistola.Document)
   '(1 javascript-action Epistola.CurrentAddress (result Here))
-  '(2 call Epistola.SUB_Document_Start (Letter "$Letter") (Document "$Document") (ReturnTo "$Here") (result Address))
-  '(3 decision "$Address != empty and $Address != ''" (true 4) (false 5) (caption "Started?"))
-  '(4 javascript-action Epistola.OpenAddress (Address "$Address") (goto 5))
-  '(5 end))
+  '(2 call Epistola.SUB_Form_Check (Page "$Here") (result Check))
+  '(3 call Epistola.SUB_Document_Start (Letter "$Letter") (Document "$Document") (ReturnTo "$Here") (result Address))
+  '(4 decision "$Address != empty and $Address != ''" (true 5) (false 9) (caption "Started?"))
+  '(5 decision "$Check/Place = Epistola.FormPlace.Popup" (true 7) (false 6) (caption "In a pop-up?"))
+  '(6 javascript-action Epistola.OpenAddress (Address "$Address") (goto 9))
+  '(7 close-page)
+  '(8 call Epistola.SUB_Document_Popup (Document "$Document") (Address "$Address") (Title "$Letter/Name") (goto 9))
+  '(9 end))
 (flow! 'nanoflow 'ACT_Document_Continue '(parameter Document Epistola.Document)
-  '(1 call Epistola.SUB_Document_Continue (Document "$Document") (result Address))
-  '(2 decision "$Address != empty and $Address != ''" (true 3) (false 4) (caption "Still waiting?"))
-  '(3 javascript-action Epistola.OpenAddress (Address "$Address") (goto 4))
-  '(4 end))
+  '(1 javascript-action Epistola.CurrentAddress (result Here))
+  '(2 call Epistola.SUB_Form_Check (Page "$Here") (result Check))
+  '(3 call Epistola.SUB_Document_Continue (Document "$Document") (result Address))
+  '(4 decision "$Address != empty and $Address != ''" (true 5) (false 8) (caption "Still waiting?"))
+  '(5 decision "$Check/Place = Epistola.FormPlace.Popup" (true 7) (false 6) (caption "In a pop-up?"))
+  '(6 javascript-action Epistola.OpenAddress (Address "$Address") (goto 8))
+  '(7 call Epistola.SUB_Document_Popup (Document "$Document") (Address "$Address") (Title "$Document/LetterName") (goto 8))
+  '(8 end))
 (document! 'ACT_Document_Continue "Opens the form again of a letter that was not completed. Put it behind a button in your list of documents.")
 
 (create-page! 'Epistola
@@ -345,10 +407,12 @@
 (grant! 'Epistola.Subject 'Epistola.Administrator 'read-only)
 (grant! 'Epistola.Source 'Epistola.Administrator 'read-only)
 (grant! 'Epistola.TemplateOption 'Epistola.Administrator 'read-only)
+(grant! 'Epistola.FormCheck 'Epistola.Administrator 'read-only)
+(grant! 'Epistola.FormCheck 'Epistola.User 'read-only)
 (grant! 'Epistola.Letter 'Epistola.User 'none '(members (Name read-only) (Description read-only)) '(xpath "[Offered = true()]"))
 (for-each (lambda (name) (allow! (qualified name) 'Epistola.Administrator))
   '(Letter_Overview Letter_Edit Letter_Details TemplateOption_Select DS_Letter_All DS_TemplateOption_All DS_LetterField_ByLetter DS_Source_ByField
-    ACT_LetterField_Save ACT_Letter_Save ACT_Letter_Offer ACT_Letter_Withdraw ACT_Letter_Create ACT_Letter_Edit ACT_Letter_Delete))
+    DS_FormCheck SUB_Form_Check ACT_LetterField_Save ACT_Letter_Save ACT_Letter_Offer ACT_Letter_Withdraw ACT_Letter_Create ACT_Letter_Edit ACT_Letter_Delete))
 (for-each (lambda (name) (allow! (qualified name) 'Epistola.User))
-  '(Document_New DS_Letter_ByDocument SUB_Document_Start SUB_Document_Continue ACT_Document_Start ACT_Document_Continue))
+  '(Document_New DS_Letter_ByDocument SUB_Document_Start SUB_Document_Continue SUB_Document_Refresh SUB_Document_Page SUB_Document_Popup SUB_Form_Check ACT_Document_Start ACT_Document_Continue))
 (layout-domain-model! 'Epistola)

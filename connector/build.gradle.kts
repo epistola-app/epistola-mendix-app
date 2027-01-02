@@ -21,7 +21,7 @@ repositories {
 }
 
 dependencies {
-    implementation("app.epistola.contract:client-java:2.2.0-rc.4")
+    implementation("app.epistola.contract:client-java:2.2.0-rc.5")
     implementation("com.fasterxml.jackson.core:jackson-databind:2.23.1")
     implementation("org.jsoup:jsoup:1.24.1")
     testImplementation(platform("org.junit:junit-bom:6.1.3"))

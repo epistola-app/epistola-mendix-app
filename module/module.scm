@@ -13,6 +13,8 @@
 (constant! 'Namespace 'String "" "Namespace of the catalog in Epistola.")
 (constant! 'Catalog 'String "" "Key of the catalog that holds the converted templates.")
 (constant! 'TimeoutInSeconds 'Integer "60" "How long a microflow waits for one document.")
+(constant! 'FormInPopup 'Boolean "false"
+ "Where employees complete a letter: true for a pop-up in this app, false for a page of Epistola. A pop-up needs this app and Epistola on https, and the address of this app under Form embedding addresses in Epistola. Until then letters open as a page, and the page Letters says what is missing. Different per environment.")
 
 (create-java-action! 'Epistola
  '(java-action GenerateDocument
@@ -49,6 +51,6 @@
 (transform! (unit 'ModuleSettings 'Epistola)
  (lambda (settings)
   (with (with settings 'version "0.1.0") 'jarDependencies
-   '((JarDependency (groupId "app.epistola.contract") (artifactId "client-java") (version "2.2.0-rc.4"))
+   '((JarDependency (groupId "app.epistola.contract") (artifactId "client-java") (version "2.2.0-rc.5"))
      (JarDependency (groupId "com.fasterxml.jackson.core") (artifactId "jackson-databind") (version "2.23.1"))
      (JarDependency (groupId "org.jsoup") (artifactId "jsoup") (version "1.24.1"))))))

@@ -8,11 +8,15 @@
 
 ## Needs another release
 
-- **Epistola's Java client on Maven Central.** Mendix gets the libraries of a module there. Our own build takes 2.2.0-rc.4 from
+- **Epistola's Java client on Maven Central.** Mendix gets the libraries of a module there. Our own build takes 2.2.0-rc.5 from
   `packages.epistola.app`, which the app of a customer does not know. That app runs, because the package holds the library too, but
   Studio Pro shows an error. So the client is released first. Then:
   the released version in `connector/build.gradle.kts` and `module/module.scm`, and remove `packages.epistola.app` from
   `module/scripts/in-container.sh`, so that our test finds the client the way a customer does.
+
+- **An Epistola with forms in a pop-up.** The newest, 2.2.2, cannot do that yet. The tests in a pop-up ran against a build of its main
+  branch, in Mendix 11.12 and 11.18; and by hand over https, with the app and Epistola on two sites, in Chromium, Firefox and WebKit. After
+  that release: name the version in [`letters.md`](letters.md#a-page-or-a-pop-up), and make it the default in `module/compose.yml`.
 
 ## Not proven
 

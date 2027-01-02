@@ -47,6 +47,7 @@ While working, leave the app running. Then `mise run test-app` only converts aga
 | `TEST_APP_NAME` | A second test app next to this one, from another working copy |
 | `TEST_APP_MENDIX` | The app in another version of Mendix, such as `11.18`. The module is still made in 11.12, as for a customer |
 | `EPISTOLA_SUITE_IMAGE` | Another version of Epistola |
+| `TEST_APP_POPUP` | `true` completes letters in a pop-up, at http://localhost:4180. Needs an Epistola newer than 2.2.2, or the app says that it is too old |
 
 Without a licence, Mendix stops an app after a while. `mise run test-app` starts it again. It also lets only about six people sign in at
 once, and who closes the browser stays signed in for ten minutes. The tests need all six, so sign out before you run them.
@@ -80,6 +81,10 @@ The Mendix CLI makes a new app, imports the package, and adds the test app. The 
 a customer's. Then the app runs, and `TestEndpoint.java` lets the tests start a microflow as a user with a language and a
 time zone. Each template is also printed by Mendix itself. That PDF is the standard: when the two differ, the converter is
 wrong, not the test.
+
+`show-form.test.ts` tries the pop-up with a page that plays Epistola, for what goes wrong: a form that stays silent, or an app that
+blocks it. It needs no Mendix, so `mise run test:converter` and CI run it too. With `TEST_APP_POPUP=true`, `pages.test.ts` uses the pop-up
+with the real form. Run it both ways after a change to how letters open.
 
 `build/documents/` keeps every PDF, `build/app.log` the log of the app.
 

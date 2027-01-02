@@ -5,11 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import epistola.connector.EpistolaDocuments.Catalog;
+import epistola.connector.EpistolaDocuments.FormInPage;
 import epistola.connector.EpistolaDocuments.Pdf;
 import epistola.connector.EpistolaDocuments.Progress;
 import epistola.connector.EpistolaDocuments.State;
@@ -52,6 +54,9 @@ class EpistolaDocumentsTest {
 
     private int refusalStatus;
 
+    /** What Epistola says about itself; null when it is not there. */
+    private String pong;
+
     private String templates = releases("{\"version\": \"1.2.0\", \"releaseId\": \"r3\"}, {\"version\": \"1.1.0\"}");
 
     private static String releases(String releases) {
@@ -77,6 +82,12 @@ class EpistolaDocumentsTest {
         requests.add(
                 new Request(exchange.getRequestMethod() + " " + path, Map.copyOf(exchange.getRequestHeaders()), body));
         switch (path) {
+            case "/api/ping" -> {
+                if ("silence".equals(pong)) {
+                    return; // Takes the question, and never answers it.
+                }
+                reply(exchange, pong == null ? 503 : 200, String.valueOf(pong));
+            }
             case "/documents/generate" -> {
                 if (refusal == null) {
                     reply(exchange, 202, "{\"requestId\": \"" + JOB + "\"}");
@@ -277,6 +288,38 @@ class EpistolaDocumentsTest {
         assertArrayEquals(PDF, pdf.content());
         epistola.forget(pdf);
         assertEquals("DELETE /documents/" + DOCUMENT, requests.getLast().line());
+    }
+
+    @Test
+    void knowsWhetherAPageOfTheAppMayShowTheForm() {
+        EpistolaDocuments epistola = epistola(Duration.ofSeconds(1));
+        pong = pong(", \"formEmbedOrigins\": [\"https://other.example\", \"https://app.example\"]");
+        assertEquals(FormInPage.ALLOWED, epistola.formInPage("https://app.example"));
+        assertEquals(FormInPage.NOT_ALLOWED, epistola.formInPage("https://app.example:8443"));
+        assertEquals(FormInPage.NOT_ALLOWED, epistola.formInPage("https://app.example.evil.test"));
+        pong = pong(", \"formEmbedOrigins\": []");
+        assertEquals(FormInPage.NOT_ALLOWED, epistola.formInPage("https://app.example"));
+        pong = pong("");
+        assertEquals(FormInPage.NOT_SUPPORTED, epistola.formInPage("https://app.example"));
+        pong = "{\"status\": \"ok\"}";
+        assertEquals(FormInPage.NOT_SUPPORTED, epistola.formInPage("https://app.example"));
+        pong = null;
+        assertThrows(EpistolaException.class, () -> epistola.formInPage("https://app.example"));
+    }
+
+    /** An employee waits for this answer, and can do without it. */
+    @Test
+    void doesNotWaitLongForAdvice() {
+        pong = "silence";
+        EpistolaDocuments epistola = epistola(Duration.ofSeconds(60));
+        assertTimeoutPreemptively(
+                Duration.ofSeconds(15),
+                () -> assertThrows(EpistolaException.class, () -> epistola.formInPage("https://app.example")));
+    }
+
+    private static String pong(String more) {
+        return "{\"status\": \"ok\", \"details\": {\"serverVersion\": \"2.3.0\", \"apiVersion\": \"2.2.0\", "
+                + "\"features\": [\"interactive-generation\", \"time-travel\"]" + more + "}}";
     }
 
     /** Epistola closes a form some time after it expired, and gives no address in between. */

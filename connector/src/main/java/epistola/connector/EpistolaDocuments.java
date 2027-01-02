@@ -4,6 +4,7 @@ import app.epistola.client.java.ApiException;
 import app.epistola.client.java.EpistolaClient;
 import app.epistola.client.java.api.CatalogsApi;
 import app.epistola.client.java.api.GenerationApi;
+import app.epistola.client.java.api.SystemApi;
 import app.epistola.client.java.api.TemplatesApi;
 import app.epistola.client.java.error.ProblemDetailException;
 import app.epistola.client.java.generate.DocumentGenerationException;
@@ -18,6 +19,8 @@ import app.epistola.client.java.model.DocumentGenerationJobDto;
 import app.epistola.client.java.model.GenerateDocumentRequest;
 import app.epistola.client.java.model.InteractiveGenerationRequest;
 import app.epistola.client.java.model.InteractiveGenerationTrigger;
+import app.epistola.client.java.model.PingRequest;
+import app.epistola.client.java.model.PongDetailsDto;
 import epistola.connector.DataContract.Field;
 import java.net.URI;
 import java.time.Duration;
@@ -38,6 +41,9 @@ public final class EpistolaDocuments {
 
     /** The catalog that holds the converted templates. A null registry is the default of the server. */
     public record Catalog(String registry, String namespace, String key) {}
+
+    /** How long a letter waits for the answer whether its form may be in a page of the app. Without one it opens as a page. */
+    private static final Duration PATIENCE_FOR_ADVICE = Duration.ofSeconds(5);
 
     /** The most that Epistola gives at once. */
     private static final int PAGE = 100;
@@ -61,31 +67,46 @@ public final class EpistolaDocuments {
      */
     public record Progress(UUID request, State state, URI form, String problem) {}
 
+    /** Whether a page of the app may show Epistola's form inside itself. */
+    public enum FormInPage {
+        ALLOWED,
+        /** An administrator of Epistola has not allowed the address of the app, or Epistola itself is not on https. */
+        NOT_ALLOWED,
+        /** This Epistola is too old for it. */
+        NOT_SUPPORTED
+    }
+
     /** A PDF that Epistola still has too, until {@link EpistolaDocuments#forget}. */
     public record Pdf(UUID document, byte[] content) {}
 
     private final CatalogsApi catalogs;
     private final TemplatesApi templates;
     private final GenerationApi generation;
+    private final SystemApi system;
     private final DocumentGenerator generator;
     private final String tenant;
     private final Duration patience;
 
     /** @param patience how long to wait for one document */
     public EpistolaDocuments(URI url, String tenant, String apiKey, Duration patience) {
-        EpistolaClient client = EpistolaClient.builder()
+        EpistolaClient client = client(url, apiKey).build();
+        this.catalogs = client.api(CatalogsApi::new);
+        this.templates = client.api(TemplatesApi::new);
+        this.generation = client.api(GenerationApi::new);
+        this.system =
+                client(url, apiKey).readTimeout(PATIENCE_FOR_ADVICE).build().api(SystemApi::new);
+        this.generator = new DocumentGenerator(generation, patience);
+        this.tenant = tenant;
+        this.patience = patience;
+    }
+
+    private static EpistolaClient.Builder client(URI url, String apiKey) {
+        return EpistolaClient.builder()
                 .baseUri(url.toString().replaceAll("/+$", "") + "/api")
                 .apiKey(apiKey)
                 .identity(ClientIdentity.builder()
                         .product("epistola-mendix", VERSION)
-                        .build())
-                .build();
-        this.catalogs = client.api(CatalogsApi::new);
-        this.templates = client.api(TemplatesApi::new);
-        this.generation = client.api(GenerationApi::new);
-        this.generator = new DocumentGenerator(generation, patience);
-        this.tenant = tenant;
-        this.patience = patience;
+                        .build());
     }
 
     /** Makes a PDF of an old Document Template. */
@@ -206,6 +227,16 @@ public final class EpistolaDocuments {
                         .locale(language.replace('_', '-'))
                         .returnUrl(returnTo));
         return call(() -> generation.generateDocument(tenant, request).getRequestId());
+    }
+
+    /** @param origin of the pages of the app, such as {@code https://app.example}, as a browser writes it */
+    public FormInPage formInPage(String origin) {
+        PongDetailsDto details = call(() -> system.ping(new PingRequest()).getDetails());
+        List<String> allowed = details == null ? null : details.getFormEmbedOrigins();
+        if (allowed == null) {
+            return FormInPage.NOT_SUPPORTED;
+        }
+        return allowed.stream().anyMatch(origin::equalsIgnoreCase) ? FormInPage.ALLOWED : FormInPage.NOT_ALLOWED;
     }
 
     /** How far a document is now. */
