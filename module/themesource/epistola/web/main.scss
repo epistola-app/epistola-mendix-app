@@ -323,7 +323,9 @@
   padding: 12px 20px;
   border-block: 1px solid var(--border-color-default);
 
-  &[hidden] {
+  // Also for the buttons in it: those of Atlas show themselves otherwise.
+  &[hidden],
+  [hidden] {
     display: none;
   }
 

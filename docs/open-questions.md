@@ -14,7 +14,8 @@
   the released version in `connector/build.gradle.kts` and `module/module.scm`, and remove `packages.epistola.app` from
   `module/scripts/in-container.sh`, so that our test finds the client the way a customer does.
 
-- **An Epistola with forms in a pop-up.** The newest, 2.2.2, cannot do that yet. The tests in a pop-up ran against a build of our own. After
+- **An Epistola with forms in a pop-up.** The newest, 2.2.2, cannot do that yet. The tests in a pop-up ran against a build of its main
+  branch, in Mendix 11.12 and 11.18; and by hand over https, with the app and Epistola on two sites, in Chromium, Firefox and WebKit. After
   that release: name the version in [`letters.md`](letters.md#a-page-or-a-pop-up), and make it the default in `module/compose.yml`.
 
 ## Not proven
@@ -28,13 +29,11 @@
    child, as Mendix itself does; for letters that is tested. Whether the old templates did the same was not checked.
 4. **Letters on more than one server.** Two servers may fetch the same PDF at once. By design that gives one document; it was tried
    on one server only.
-5. **A pop-up over https**, with the app and Epistola on two sites. In the module it was tried on `localhost` only. Epistola's own tests
-   cover it with another page around the form.
-6. **Mendix Cloud**, and an Epistola server behind a certificate that is not public.
-7. **A Studio Pro panel**: whether selecting a file works there, on Windows and macOS. The API is in beta.
-8. **How a module will carry an extension.** Today that takes an add-on module; Mendix deprecates those as of 11.18 and
+5. **Mendix Cloud**, and an Epistola server behind a certificate that is not public.
+6. **A Studio Pro panel**: whether selecting a file works there, on Windows and macOS. The API is in beta.
+7. **How a module will carry an extension.** Today that takes an add-on module; Mendix deprecates those as of 11.18 and
    removes them in 13. The documentation names no replacement for extensions.
-9. **When the old templates disappear.** The documentation of Mendix says version 12, without a date. The check in Mendix
+8. **When the old templates disappear.** The documentation of Mendix says version 12, without a date. The check in Mendix
    CLI 0.9.0-beta says 11.24.
 
 ## Later

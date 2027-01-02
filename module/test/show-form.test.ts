@@ -14,6 +14,10 @@ const ACTION = readFileSync(new URL('../javascriptsource/epistola/actions/ShowFo
 const says = (message: object) => `<script>parent.postMessage(${JSON.stringify(message)}, '*')</script>`;
 const OPENED = { source: 'epistola-form', type: 'opened' };
 const closed = (outcome: string) => ({ source: 'epistola-form', type: 'closed', outcome });
+const POLICIES: Record<string, Record<string, string>> = {
+  '/strict': { 'Content-Security-Policy': "frame-src 'self'" },
+  '/report': { 'Content-Security-Policy-Report-Only': "frame-src 'self'" },
+};
 const FORMS: Record<string, string> = {
   '/form': `${says(OPENED)}<button onclick='parent.postMessage(${JSON.stringify(closed('submitted'))}, "*")'>Submit</button>`,
   '/other': `${says({ type: 'closed', outcome: 'submitted' })}<p>Something else</p>`,
@@ -26,10 +30,10 @@ describe('the pop-up with the form', () => {
   let epistola: string;
   let browser: Browser;
 
-  async function serve(answer: (path: string) => { type?: string; body: string | Buffer; policy?: string }): Promise<string> {
+  async function serve(answer: (path: string) => { type?: string; body: string | Buffer; headers?: Record<string, string> }): Promise<string> {
     const server = createServer((request, response) => {
-      const { type = 'text/html', body, policy } = answer(request.url!);
-      response.writeHead(200, { 'Content-Type': type, ...(policy ? { 'Content-Security-Policy': policy } : {}) }).end(body);
+      const { type = 'text/html', body, headers } = answer(request.url!);
+      response.writeHead(200, { 'Content-Type': type, ...headers }).end(body);
     });
     servers.push(server);
     await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
@@ -43,8 +47,8 @@ describe('the pop-up with the form', () => {
       if (path === '/big.js') return { type: 'text/javascript', body: 'export const Big = null;' };
       return {
         body: `<!doctype html><html lang="${path.includes('nl') ? 'nl-NL' : 'en-US'}"><script type="importmap">{"imports": {"big.js": "/big.js"}}</script>
-          <script type="module">import { ShowForm } from '/ShowForm.js'; window.show = (address) => { ShowForm(address, 'A letter').then((outcome) => { window.outcome = outcome; }); };</script>`,
-        ...(path.includes('strict') ? { policy: "frame-src 'self'" } : {}),
+          <button>New letter</button><script type="module">import { ShowForm } from '/ShowForm.js'; window.show = (address) => { document.querySelector('button').focus(); ShowForm(address, 'A letter').then((outcome) => { window.outcome = outcome; }); };</script>`,
+        headers: POLICIES[path] ?? {},
       };
     });
     browser = await chromium.launch();
@@ -121,6 +125,20 @@ describe('the pop-up with the form', () => {
     const page = await open('/form', '/strict');
     assert.equal(await outcome(page), 'blocked');
     assert.equal(await popups(page), 0);
+  });
+
+  it('does not mind a policy that only reports', async () => {
+    const page = await open('/form', '/report');
+    await waiting(page).waitFor({ state: 'hidden' });
+    assert.equal(await popups(page), 1);
+    assert.equal(await page.evaluate('window.outcome'), undefined);
+  });
+
+  it('gives the focus back', async () => {
+    const page = await open('/silent');
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    assert.equal(await outcome(page), 'left');
+    assert.equal(await page.evaluate('document.activeElement.textContent'), 'New letter');
   });
 
   it('leaves a small screen to a page', async () => {

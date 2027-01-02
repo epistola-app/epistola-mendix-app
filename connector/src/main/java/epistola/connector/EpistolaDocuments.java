@@ -42,6 +42,9 @@ public final class EpistolaDocuments {
     /** The catalog that holds the converted templates. A null registry is the default of the server. */
     public record Catalog(String registry, String namespace, String key) {}
 
+    /** How long a letter waits for the answer whether its form may be in a page of the app. Without one it opens as a page. */
+    private static final Duration PATIENCE_FOR_ADVICE = Duration.ofSeconds(5);
+
     /** The most that Epistola gives at once. */
     private static final int PAGE = 100;
 
@@ -86,20 +89,24 @@ public final class EpistolaDocuments {
 
     /** @param patience how long to wait for one document */
     public EpistolaDocuments(URI url, String tenant, String apiKey, Duration patience) {
-        EpistolaClient client = EpistolaClient.builder()
+        EpistolaClient client = client(url, apiKey).build();
+        this.catalogs = client.api(CatalogsApi::new);
+        this.templates = client.api(TemplatesApi::new);
+        this.generation = client.api(GenerationApi::new);
+        this.system =
+                client(url, apiKey).readTimeout(PATIENCE_FOR_ADVICE).build().api(SystemApi::new);
+        this.generator = new DocumentGenerator(generation, patience);
+        this.tenant = tenant;
+        this.patience = patience;
+    }
+
+    private static EpistolaClient.Builder client(URI url, String apiKey) {
+        return EpistolaClient.builder()
                 .baseUri(url.toString().replaceAll("/+$", "") + "/api")
                 .apiKey(apiKey)
                 .identity(ClientIdentity.builder()
                         .product("epistola-mendix", VERSION)
-                        .build())
-                .build();
-        this.catalogs = client.api(CatalogsApi::new);
-        this.templates = client.api(TemplatesApi::new);
-        this.generation = client.api(GenerationApi::new);
-        this.system = client.api(SystemApi::new);
-        this.generator = new DocumentGenerator(generation, patience);
-        this.tenant = tenant;
-        this.patience = patience;
+                        .build());
     }
 
     /** Makes a PDF of an old Document Template. */

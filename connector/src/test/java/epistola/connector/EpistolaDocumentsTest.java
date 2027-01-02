@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sun.net.httpserver.HttpExchange;
@@ -81,7 +82,12 @@ class EpistolaDocumentsTest {
         requests.add(
                 new Request(exchange.getRequestMethod() + " " + path, Map.copyOf(exchange.getRequestHeaders()), body));
         switch (path) {
-            case "/api/ping" -> reply(exchange, pong == null ? 503 : 200, String.valueOf(pong));
+            case "/api/ping" -> {
+                if ("silence".equals(pong)) {
+                    return; // Takes the question, and never answers it.
+                }
+                reply(exchange, pong == null ? 503 : 200, String.valueOf(pong));
+            }
             case "/documents/generate" -> {
                 if (refusal == null) {
                     reply(exchange, 202, "{\"requestId\": \"" + JOB + "\"}");
@@ -299,6 +305,16 @@ class EpistolaDocumentsTest {
         assertEquals(FormInPage.NOT_SUPPORTED, epistola.formInPage("https://app.example"));
         pong = null;
         assertThrows(EpistolaException.class, () -> epistola.formInPage("https://app.example"));
+    }
+
+    /** An employee waits for this answer, and can do without it. */
+    @Test
+    void doesNotWaitLongForAdvice() {
+        pong = "silence";
+        EpistolaDocuments epistola = epistola(Duration.ofSeconds(60));
+        assertTimeoutPreemptively(
+                Duration.ofSeconds(15),
+                () -> assertThrows(EpistolaException.class, () -> epistola.formInPage("https://app.example")));
     }
 
     private static String pong(String more) {

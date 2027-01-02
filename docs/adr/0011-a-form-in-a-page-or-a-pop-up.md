@@ -11,7 +11,8 @@ employee, but it takes more configuration, and not every app can have it.
 ## Decision
 
 - **A constant chooses: `Epistola.FormInPopup`, off by default.** A constant differs per environment, as the configuration does.
-- **The app asks Epistola each time whether its own address is allowed** (`ping`). If not, the letter opens as a page. So a wrong
+- **The app asks Epistola each time whether its own address is allowed** (`ping`). If not, or without an answer within five seconds, the
+  letter opens as a page. So a wrong
   setting costs an employee nothing, and the pop-up works from the moment that somebody allows it.
 - **Whoever can solve it, hears it.** The page *Letters* tells the administrator what is missing, with the exact address to add, and the log
   has the same. What only a browser notices, such as the content security policy of the app, comes in the log as well.

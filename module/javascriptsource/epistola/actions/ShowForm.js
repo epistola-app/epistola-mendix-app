@@ -114,15 +114,16 @@ export async function ShowForm(address, title) {
 			}
 		}
 
-		// The app has a content security policy that leaves Epistola out.
-		function refuse({ effectiveDirective, blockedURI }) {
-			if (effectiveDirective === "frame-src" && blockedURI.startsWith(origin)) finish("blocked");
+		// The app has a content security policy that leaves Epistola out. One that only reports does not stop the form.
+		function refuse({ disposition, effectiveDirective, blockedURI }) {
+			if (disposition === "enforce" && effectiveDirective === "frame-src" && blockedURI.startsWith(origin)) finish("blocked");
 		}
 
 		function finish(outcome) {
 			clearTimeout(slow);
 			window.removeEventListener("message", hear);
 			document.removeEventListener("securitypolicyviolation", refuse);
+			dialog.close(); // Gives the focus back to where it was.
 			dialog.remove();
 			resolve(outcome);
 		}

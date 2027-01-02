@@ -217,6 +217,41 @@ describe('the pages', () => {
       await speak(employee, 'English');
     });
 
+    it('open as a page when the pop-up stays empty, and are up to date when that is too late', { skip: !POPUP }, async () => {
+      const link = '**/forms/*?authCode=*';
+      let request = '';
+      await employee.route(link, (route) => {
+        request = new URL(route.request().url()).pathname.split('/').at(-1)!;
+        return route.fulfill({ contentType: 'text/html', body: '' });
+      });
+      const asPage = employee.getByRole('button', { name: 'Open as a page' });
+      await employee.getByRole('button', { name: 'New letter' }).click();
+      await employee.getByRole('button', { name: LETTER }).click();
+      await employee.getByText('Opening the letter…').last().waitFor();
+      assert.equal(await asPage.count(), 0); // Not before it takes long.
+      await asPage.waitFor();
+      await employee.unroute(link);
+      await asPage.click();
+      await employee.getByLabel('Reason').waitFor(); // With a fresh link: the first one may have been used.
+      await employee.goBack();
+
+      const line = document(LETTER, 'To be completed');
+      await line.first().waitFor();
+      const [before, cancelled] = [await line.count(), await document(LETTER, 'Cancelled').count()];
+      await employee.route(link, (route) => route.fulfill({ contentType: 'text/html', body: '' }));
+      await line.first().getByRole('button', { name: 'Continue' }).click();
+      await asPage.waitFor();
+      await employee.unroute(link);
+      const headers = { Authorization: `ApiKey ${process.env.EPISTOLA_IMPORT_KEY}` };
+      const gone = await fetch(`${process.env.EPISTOLA_URL}/api/tenants/demo/documents/jobs/${request}`, { method: 'DELETE', headers });
+      assert.ok(gone.ok, `${gone.status} ${await gone.text()}`);
+      await asPage.click();
+      await employee.getByText('This letter could not be opened.').waitFor();
+      await employee.getByRole('dialog').getByRole('button', { name: 'OK' }).click();
+      await document(LETTER, 'Cancelled').nth(cancelled).waitFor();
+      assert.equal(await line.count(), before - 1);
+    });
+
     it('open as a page until Epistola allows a pop-up, and the administrator reads why', { skip: !POPUP }, async () => {
       const notice = administrator.getByText('Letters do not open in a pop-up yet');
       const visitLetters = async () => {

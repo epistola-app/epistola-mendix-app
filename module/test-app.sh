@@ -49,7 +49,7 @@ wait_for() { # name, container, curl arguments...: until it answers with 200
 rebuilt=
 build() { # what changed
   PACKAGE=build/package/Epistola.mpk
-  if outdated $PACKAGE module.scm letters.scm javasource javascriptsource themesource scripts toolbox ../connector/src/main marketplace ../docs/marketplace-licences.md ../LICENSE ../NOTICE; then
+  if outdated $PACKAGE module.scm letters.scm dutch.scm javasource javascriptsource themesource scripts toolbox ../connector/src/main marketplace ../docs/marketplace-licences.md ../LICENSE ../NOTICE; then
     echo "Building the module, half a minute..."
     ./build.sh
   fi
